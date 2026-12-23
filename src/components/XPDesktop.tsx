@@ -162,12 +162,6 @@ export function XPDesktop({
       icon: <XPUpgradeExeIcon size={44} className="drop-shadow-[0_2px_6px_rgba(250,204,21,0.55)]" />,
       onClick: onOpenUpgradeWizard,
     },
-    {
-      id: 'recycle-bin',
-      label: t.recycleBin,
-      icon: <XPRecycleBinIcon size={44} className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]" />,
-      onClick: () => onOpenWindow('recycle-bin'),
-    },
   ];
 
   const getWindowMeta = (id: WindowId): { title: string; icon: React.ReactNode } => {
@@ -286,6 +280,22 @@ export function XPDesktop({
           </button>
         ))}
       </nav>
+
+      {/* Bottom-Right Recycle Bin Desktop Icon (just above Update Notification balloon) */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setStartOpen(false);
+          onOpenWindow('recycle-bin');
+        }}
+        className="fixed right-5 bottom-[140px] z-10 w-[86px] group flex flex-col items-center gap-0.5 p-1 rounded-[3px] text-center cursor-pointer transition-colors hover:bg-[#316ac5]/45"
+      >
+        <XPRecycleBinIcon size={44} className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]" />
+        <span className="text-[10.5px] font-medium text-white leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] break-words max-w-[82px]">
+          {t.recycleBin}
+        </span>
+      </button>
 
       {/* Draggable XP Windows */}
       {xpWindowIds.map((id) => {

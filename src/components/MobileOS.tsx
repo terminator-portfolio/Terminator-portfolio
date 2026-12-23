@@ -2,12 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   BookOpen,
-  Code2,
   Cpu,
   Disc,
-  Film,
   FolderKanban,
-  FolderOpen,
   History,
   Lock,
   Minus,
@@ -17,11 +14,10 @@ import {
   Send,
   SkipBack,
   SkipForward,
-  Terminal,
   Volume2,
   X,
 } from 'lucide-react';
-import { PORTFOLIO_CASES, PortfolioCase } from '../data/cases';
+import { PortfolioCase } from '../data/cases';
 import { Lang, OSMode, SITE_CONFIG, UI_TEXT } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
 import { buildBriefText, buildTelegramUrl, WindowId } from '../utils/osLogic';
@@ -221,13 +217,20 @@ export function MobileOS({
 
   // Modal/focused overlay window when tapping any icon or case
   const [overlayWindow, setOverlayWindow] = useState<WindowId | null>(null);
-  // Desktop mini windows open state on the miniature desktop
-  const [miniAboutOpen, setMiniAboutOpen] = useState(true);
-  const [miniPortfolioOpen, setMiniPortfolioOpen] = useState(true);
-  const [miniBriefOpen, setMiniBriefOpen] = useState(true);
+  const [portfolioSection, setPortfolioSection] = useState<'root' | 'video' | 'audio'>('root');
+  // Desktop mini windows open state on the miniature desktop (all closed on startup)
+  const [miniAboutOpen, setMiniAboutOpen] = useState(false);
+  const [miniPortfolioOpen, setMiniPortfolioOpen] = useState(false);
+  const [miniBriefOpen, setMiniBriefOpen] = useState(false);
   const [balloonOpen, setBalloonOpen] = useState(true);
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [resolvedBg, setResolvedBg] = useState(wallpaperUrl);
+
+  const openPortfolioAt = (sec: 'root' | 'video' | 'audio') => {
+    setPortfolioSection(sec);
+    setMiniPortfolioOpen(true);
+    setOverlayWindow('portfolio');
+  };
 
   useEffect(() => {
     setResolvedBg(wallpaperUrl);
@@ -292,7 +295,7 @@ export function MobileOS({
     const xpDesktopIcons = [
       { id: 'my-computer', label: t.myComputer, icon: <XPMyComputerIcon size={36} />, onClick: () => setOverlayWindow('my-computer') },
       { id: 'about', label: t.aboutFile, icon: <XPNotepadIcon size={36} />, onClick: () => { setMiniAboutOpen(true); setOverlayWindow('about'); } },
-      { id: 'portfolio', label: t.portfolioFolder, icon: <XPFolderIcon size={36} />, onClick: () => { setMiniPortfolioOpen(true); setOverlayWindow('portfolio'); } },
+      { id: 'portfolio', label: t.portfolioFolder, icon: <XPFolderIcon size={36} />, onClick: () => openPortfolioAt('root') },
       { id: 'recycle-bin', label: t.recycleBin, icon: <XPRecycleBinIcon size={36} />, onClick: () => setOverlayWindow('recycle-bin') },
       { id: 'winamp', label: t.winampApp, icon: <XPWinampIcon size={36} />, onClick: () => setOverlayWindow('sound-engine') },
       { id: 'nda', label: t.ndaFile, icon: <XPZipArchiveIcon size={36} />, onClick: () => setOverlayWindow('nda') },
@@ -439,7 +442,7 @@ export function MobileOS({
               <div className="xp-titlebar h-[24px] px-2 flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => setOverlayWindow('portfolio')}
+                  onClick={() => openPortfolioAt('root')}
                   className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer"
                 >
                   <XPFolderIcon size={14} />
@@ -473,121 +476,90 @@ export function MobileOS({
                 </div>
               </div>
 
-              {/* 2-Column File Thumbnails Grid */}
-              <div className="p-2 bg-white grid grid-cols-2 gap-1.5">
-                {PORTFOLIO_CASES.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleOpenCase(item)}
-                    className="text-left p-1.5 rounded-[2px] border border-[#e5e2d7] hover:border-[#316ac5] hover:bg-[#eef4ff] flex items-center gap-1.5 cursor-pointer min-w-0"
-                  >
-                    <div className="w-9 h-7 rounded-[2px] overflow-hidden border border-[#9fb3d1] bg-zinc-900 flex items-center justify-center shrink-0">
-                      {item.previewImage ? (
-                        <img
-                          src={item.previewImage}
-                          alt={item.title[lang]}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : item.fileType === 'archive' ? (
-                        <XPZipArchiveIcon size={20} />
-                      ) : item.fileType === 'audio' ? (
-                        <Music2 className="w-3.5 h-3.5 text-cyan-300" />
-                      ) : (
-                        <Film className="w-3.5 h-3.5 text-sky-300" />
-                      )}
-                    </div>
-                    <span className="text-[9px] font-semibold text-zinc-900 leading-tight tracking-tight min-w-0 break-words">
-                      {item.filename.split('_').map((part, idx, arr) => (
-                        <React.Fragment key={idx}>
-                          {part}
-                          {idx < arr.length - 1 && (
-                            <>
-                              _<wbr />
-                            </>
-                          )}
-                        </React.Fragment>
-                      ))}
-                    </span>
-                  </button>
-                ))}
+              {/* 2-Folder Classic XP Grid: Видео & Аудио */}
+              <div className="p-3 bg-white grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => openPortfolioAt('video')}
+                  className="flex flex-col items-center text-center gap-1 p-2 rounded-[3px] border border-transparent hover:border-[#316ac5] hover:bg-[#eef4ff] cursor-pointer"
+                >
+                  <XPFolderIcon size={44} />
+                  <span className="text-[11px] font-normal text-zinc-900">
+                    {lang === 'ru' ? 'Видео' : 'Video'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPortfolioAt('audio')}
+                  className="flex flex-col items-center text-center gap-1 p-2 rounded-[3px] border border-transparent hover:border-[#316ac5] hover:bg-[#eef4ff] cursor-pointer"
+                >
+                  <XPFolderIcon size={44} />
+                  <span className="text-[11px] font-normal text-zinc-900">
+                    {lang === 'ru' ? 'Аудио' : 'Audio'}
+                  </span>
+                </button>
               </div>
             </section>
           )}
 
-          {/* Side-by-Side Bottom Row: Mini WINAMP Mobile + Mini Запуск миссии Telegram */}
-          <div className="grid grid-cols-2 gap-2 items-stretch">
-            <MiniWinampWidget onExpand={() => setOverlayWindow('sound-engine')} />
-
-            {miniBriefOpen ? (
+          {/* Mini Запуск миссии Telegram (only when opened) */}
+          {miniBriefOpen && (
+            <div className="grid grid-cols-1 gap-2 items-stretch">
               <section
-                aria-label={t.missionTitle}
-                className="xp-window overflow-hidden flex flex-col justify-between"
-              >
-                <div className="xp-titlebar h-[22px] px-1.5 flex items-center justify-between gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setOverlayWindow('contacts')}
-                    className="text-[10px] font-bold truncate cursor-pointer text-left"
-                  >
-                    {lang === 'ru' ? 'Запуск миссии — TG' : 'Mission Launch — TG'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMiniBriefOpen(false)}
-                    aria-label={t.close}
-                    className="xp-btn-control xp-btn-close !w-[15px] !h-[15px]"
-                  >
-                    <X className="w-2.5 h-2.5 stroke-[2.8]" />
-                  </button>
-                </div>
-
-                <div className="p-2 bg-[#ece9d8] text-black space-y-1.5 flex-1 flex flex-col justify-between">
-                  <div className="space-y-1">
-                    {quickModules.map((mod) => {
-                      const checked = briefModules.includes(mod.id);
-                      return (
-                        <label
-                          key={mod.id}
-                          className="flex items-center gap-1.5 text-[10px] font-medium text-zinc-900 cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => onToggleBriefModule(mod.id)}
-                            className="accent-[#0054e3] w-3 h-3 shrink-0"
-                          />
-                          <span className="truncate">{mod.label[lang]}</span>
-                        </label>
-                      );
-                    })}
+                  aria-label={t.missionTitle}
+                  className="xp-window overflow-hidden flex flex-col justify-between"
+                >
+                  <div className="xp-titlebar h-[22px] px-1.5 flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setOverlayWindow('contacts')}
+                      className="text-[10px] font-bold truncate cursor-pointer text-left"
+                    >
+                      {lang === 'ru' ? 'Запуск миссии — TG' : 'Mission Launch — TG'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMiniBriefOpen(false)}
+                      aria-label={t.close}
+                      className="xp-btn-control xp-btn-close !w-[15px] !h-[15px]"
+                    >
+                      <X className="w-2.5 h-2.5 stroke-[2.8]" />
+                    </button>
                   </div>
 
-                  <a
-                    href={quickTelegramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block w-full text-center py-1 px-1.5 rounded-[3px] bg-gradient-to-b from-[#fff3cf] to-[#edd08b] border border-[#8a6a1f] text-[9.5px] font-bold text-[#1f1605] shadow-sm no-underline"
-                  >
-                    {t.openTelegram}
-                  </a>
+                  <div className="p-2 bg-[#ece9d8] text-black space-y-1.5 flex-1 flex flex-col justify-between">
+                    <div className="space-y-1">
+                      {quickModules.map((mod) => {
+                        const checked = briefModules.includes(mod.id);
+                        return (
+                          <label
+                            key={mod.id}
+                            className="flex items-center gap-1.5 text-[10px] font-medium text-zinc-900 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => onToggleBriefModule(mod.id)}
+                              className="accent-[#0054e3] w-3 h-3 shrink-0"
+                            />
+                            <span className="truncate">{mod.label[lang]}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    <a
+                      href={quickTelegramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block w-full text-center py-1 px-1.5 rounded-[3px] bg-gradient-to-b from-[#fff3cf] to-[#edd08b] border border-[#8a6a1f] text-[9.5px] font-bold text-[#1f1605] shadow-sm no-underline"
+                    >
+                      {t.openTelegram}
+                    </a>
                 </div>
               </section>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setMiniBriefOpen(true);
-                  setOverlayWindow('contacts');
-                }}
-                className="xp-window p-2.5 text-left text-[11px] font-bold text-[#003c74] flex flex-col items-center justify-center gap-1 cursor-pointer"
-              >
-                <XPContactsIcon size={28} />
-                <span>{lang === 'ru' ? 'Открыть бриф' : 'Open Brief'}</span>
-              </button>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Classic Yellow XP Update Notification Balloon */}
           {balloonOpen && (
@@ -655,7 +627,7 @@ export function MobileOS({
                   <AboutManifestoView
                     lang={lang}
                     theme="xp"
-                    onOpenPortfolio={() => setOverlayWindow('portfolio')}
+                    onOpenPortfolio={() => openPortfolioAt('root')}
                     onOpenBrief={() => setOverlayWindow('contacts')}
                   />
                 )}
@@ -663,6 +635,7 @@ export function MobileOS({
                   <PortfolioExplorerView
                     lang={lang}
                     theme="xp"
+                    initialSection={portfolioSection}
                     onSelectCase={handleOpenCase}
                   />
                 )}
@@ -724,7 +697,7 @@ export function MobileOS({
               {[
                 { label: t.myComputer, icon: <XPMyComputerIcon size={18} />, action: () => setOverlayWindow('my-computer') },
                 { label: t.aboutFile, icon: <XPNotepadIcon size={18} />, action: () => setOverlayWindow('about') },
-                { label: t.portfolioFolder, icon: <XPFolderIcon size={18} />, action: () => setOverlayWindow('portfolio') },
+                { label: t.portfolioFolder, icon: <XPFolderIcon size={18} />, action: () => openPortfolioAt('root') },
                 { label: t.winampApp, icon: <XPWinampIcon size={18} />, action: () => setOverlayWindow('sound-engine') },
                 { label: t.ndaFile, icon: <XPZipArchiveIcon size={18} />, action: () => setOverlayWindow('nda') },
                 { label: t.contactsFile, icon: <XPContactsIcon size={18} />, action: () => setOverlayWindow('contacts') },
@@ -781,30 +754,34 @@ export function MobileOS({
             </button>
 
             <div className="flex items-center gap-1 overflow-x-auto min-w-0 px-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMiniAboutOpen(true);
-                  setOverlayWindow(null);
-                }}
-                className={`h-[24px] px-1.5 rounded-[3px] text-[10px] text-white flex items-center gap-1 shrink-0 cursor-pointer ${
-                  miniAboutOpen && !overlayWindow ? 'xp-task-btn-active font-bold' : 'xp-task-btn'
-                }`}
-              >
-                <XPNotepadIcon size={13} />
-                <span className="truncate max-w-[68px]">{t.aboutFile}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMiniPortfolioOpen(true);
-                  setOverlayWindow(null);
-                }}
-                className="h-[24px] px-1.5 rounded-[3px] text-[10px] text-white xp-task-btn flex items-center gap-1 shrink-0 cursor-pointer"
-              >
-                <XPFolderIcon size={13} />
-                <span className="truncate max-w-[74px]">{t.portfolioFolder}</span>
-              </button>
+              {miniAboutOpen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMiniAboutOpen(true);
+                    setOverlayWindow(null);
+                  }}
+                  className={`h-[24px] px-1.5 rounded-[3px] text-[10px] text-white flex items-center gap-1 shrink-0 cursor-pointer ${
+                    !overlayWindow ? 'xp-task-btn-active font-bold' : 'xp-task-btn'
+                  }`}
+                >
+                  <XPNotepadIcon size={13} />
+                  <span className="truncate max-w-[68px]">{t.aboutFile}</span>
+                </button>
+              )}
+              {miniPortfolioOpen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMiniPortfolioOpen(true);
+                    setOverlayWindow(null);
+                  }}
+                  className="h-[24px] px-1.5 rounded-[3px] text-[10px] text-white xp-task-btn flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <XPFolderIcon size={13} />
+                  <span className="truncate max-w-[74px]">{t.portfolioFolder}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -876,7 +853,10 @@ export function MobileOS({
             <button
               key={item.id}
               type="button"
-              onClick={() => setOverlayWindow(item.id)}
+              onClick={() => {
+                if (item.id === 'portfolio') openPortfolioAt('root');
+                else setOverlayWindow(item.id);
+              }}
               className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] flex flex-col items-center gap-1 text-center cursor-pointer"
             >
               {item.icon}
@@ -925,52 +905,37 @@ export function MobileOS({
           <div className="h-8 px-3 border-b border-white/[0.08] bg-white/[0.03] flex items-center justify-between">
             <span className="text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5">
               <FolderKanban className="w-3.5 h-3.5 text-sky-400" />
-              {t.dockModules} ({PORTFOLIO_CASES.length})
+              {t.dockModules}
             </span>
             <button
               type="button"
-              onClick={() => setOverlayWindow('portfolio')}
+              onClick={() => openPortfolioAt('root')}
               className="text-[10px] font-mono text-sky-400 cursor-pointer"
             >
-              {lang === 'ru' ? 'Все кейсы' : 'All Cases'}
+              {lang === 'ru' ? 'Открыть' : 'Open'}
             </button>
           </div>
-          <div className="p-2.5 grid grid-cols-2 gap-2">
-            {PORTFOLIO_CASES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleOpenCase(item)}
-                className="text-left rounded-xl overflow-hidden border border-white/[0.08] bg-white/[0.03] hover:border-sky-400/40 cursor-pointer"
-              >
-                <div className={`h-16 relative bg-gradient-to-br ${item.gradient} flex items-center justify-center`}>
-                  {item.previewImage ? (
-                    <img
-                      src={item.previewImage}
-                      alt={item.title[lang]}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover opacity-85"
-                    />
-                  ) : item.fileType === 'audio' ? (
-                    <Music2 className="w-4 h-4 text-cyan-300" />
-                  ) : item.fileType === 'archive' ? (
-                    <Lock className="w-4 h-4 text-rose-400" />
-                  ) : item.fileType === 'exe' ? (
-                    <Terminal className="w-4 h-4 text-emerald-400" />
-                  ) : item.fileType === 'web' ? (
-                    <Code2 className="w-4 h-4 text-amber-300" />
-                  ) : (
-                    <FolderOpen className="w-4 h-4 text-sky-300" />
-                  )}
-                </div>
-                <div className="p-2">
-                  <div className="text-[10px] font-mono text-sky-300 truncate">{item.filename}</div>
-                  <div className="text-[11px] font-medium text-white line-clamp-1 mt-0.5">
-                    {item.title[lang]}
-                  </div>
-                </div>
-              </button>
-            ))}
+          <div className="p-3 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => openPortfolioAt('video')}
+              className="flex flex-col items-center text-center gap-1.5 p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-sky-400/40 cursor-pointer"
+            >
+              <XPFolderIcon size={44} />
+              <div className="text-xs font-normal text-white">
+                {lang === 'ru' ? 'Видео' : 'Video'}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => openPortfolioAt('audio')}
+              className="flex flex-col items-center text-center gap-1.5 p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-sky-400/40 cursor-pointer"
+            >
+              <XPFolderIcon size={44} />
+              <div className="text-xs font-normal text-white">
+                {lang === 'ru' ? 'Аудио' : 'Audio'}
+              </div>
+            </button>
           </div>
         </section>
 
@@ -1013,12 +978,17 @@ export function MobileOS({
                 <AboutManifestoView
                   lang={lang}
                   theme="aios"
-                  onOpenPortfolio={() => setOverlayWindow('portfolio')}
+                  onOpenPortfolio={() => openPortfolioAt('root')}
                   onOpenBrief={() => setOverlayWindow('contacts')}
                 />
               )}
               {overlayWindow === 'portfolio' && (
-                <PortfolioExplorerView lang={lang} theme="aios" onSelectCase={handleOpenCase} />
+                <PortfolioExplorerView
+                  lang={lang}
+                  theme="aios"
+                  initialSection={portfolioSection}
+                  onSelectCase={handleOpenCase}
+                />
               )}
               {overlayWindow === 'case-viewer' && selectedCase && (
                 <CaseDetailView
@@ -1063,7 +1033,10 @@ export function MobileOS({
           <button
             key={btn.id}
             type="button"
-            onClick={() => setOverlayWindow(btn.id)}
+            onClick={() => {
+              if (btn.id === 'portfolio') openPortfolioAt('root');
+              else setOverlayWindow(btn.id);
+            }}
             className="flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg text-zinc-300 hover:text-white cursor-pointer"
           >
             {btn.icon}

@@ -17,8 +17,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { PORTFOLIO_CASES, PortfolioCase } from '../data/cases';
+import { ALL_VIDEO_FOLDER_CASES, PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
 import { Lang } from '../data/config';
+import { getKinescopeEmbedUrl } from '../utils/osLogic';
 
 interface CasePreviewPlayerProps {
   caseItem: PortfolioCase;
@@ -111,7 +112,10 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fullscreenContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const hasRealVideo = Boolean(caseItem.videoUrl && caseItem.videoUrl.trim().length > 0);
+  const kinescopeEmbedUrl = getKinescopeEmbedUrl(caseItem.videoUrl);
+  const hasRealVideo = Boolean(
+    !kinescopeEmbedUrl && caseItem.videoUrl && caseItem.videoUrl.trim().length > 0
+  );
 
   // Reset playback state cleanly when switching case
   useEffect(() => {
@@ -212,12 +216,21 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     }
   };
 
+  const matchingFolder = VIDEO_FOLDERS.find((folder) =>
+    folder.items.some((item) => item.id === caseItem.id)
+  );
+  const activePlaylist = matchingFolder
+    ? matchingFolder.items
+    : ALL_VIDEO_FOLDER_CASES.some((c) => c.id === caseItem.id)
+      ? ALL_VIDEO_FOLDER_CASES
+      : PORTFOLIO_CASES;
+
   const handleStepCase = (delta: -1 | 1) => {
     if (!onSelectCase) return;
-    const idx = PORTFOLIO_CASES.findIndex((c) => c.id === caseItem.id);
+    const idx = activePlaylist.findIndex((c) => c.id === caseItem.id);
     if (idx < 0) return;
-    const nextIdx = (idx + delta + PORTFOLIO_CASES.length) % PORTFOLIO_CASES.length;
-    onSelectCase(PORTFOLIO_CASES[nextIdx]);
+    const nextIdx = (idx + delta + activePlaylist.length) % activePlaylist.length;
+    onSelectCase(activePlaylist[nextIdx]);
   };
 
   const enterFullscreen = () => {
@@ -254,19 +267,38 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const renderVideoSurface = (inFullscreen: boolean) => (
-    <div
-      onClick={togglePlay}
-      onDoubleClick={inFullscreen ? exitFullscreen : enterFullscreen}
-      className={`relative w-full overflow-hidden bg-black cursor-pointer select-none ${
-        inFullscreen ? 'flex-1 min-h-0 flex items-center justify-center' : 'aspect-video'
-      }`}
-    >
-      {hasRealVideo ? (
-        <video
-          ref={videoRef}
-          src={caseItem.videoUrl}
-          playsInline
+  const renderVideoSurface = (inFullscreen: boolean) => {
+    if (kinescopeEmbedUrl) {
+      return (
+        <div
+          className={`relative w-full overflow-hidden bg-black ${
+            inFullscreen ? 'flex-1 min-h-0 flex items-center justify-center' : 'aspect-video'
+          }`}
+        >
+          <iframe
+            key={`${caseItem.id}-${inFullscreen ? 'fs' : 'inline'}`}
+            src={kinescopeEmbedUrl}
+            title={caseItem.title[lang]}
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;"
+            className="w-full h-full border-0 bg-black"
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div
+        onClick={togglePlay}
+        onDoubleClick={inFullscreen ? exitFullscreen : enterFullscreen}
+        className={`relative w-full overflow-hidden bg-black cursor-pointer select-none ${
+          inFullscreen ? 'flex-1 min-h-0 flex items-center justify-center' : 'aspect-video'
+        }`}
+      >
+        {hasRealVideo ? (
+          <video
+            ref={videoRef}
+            src={caseItem.videoUrl}
+            playsInline
           onLoadedMetadata={(e) => {
             const d = e.currentTarget.duration;
             if (Number.isFinite(d) && d > 0) setDurationSec(d);
@@ -369,8 +401,9 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
           )}
         </div>
       )}
-    </div>
-  );
+      </div>
+    );
+  };
 
   /** Fullscreen Overlay Portal (works reliably on Desktop, Mobile, and inside iframes) */
   const fullscreenOverlay = isFullscreen
@@ -711,7 +744,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                       {caseItem.filename}
                     </span>
                     <span className="text-[10px] font-mono text-emerald-400 tabular-nums shrink-0 ml-1">
-                      {formatTime(currentSec)}/{formatTime(durationSec)}
+                      {kinescopeEmbedUrl ? 'HD · Kinescope' : `${formatTime(currentSec)}/${formatTime(durationSec)}`}
                     </span>
                   </div>
 
@@ -748,8 +781,8 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                   <div className="h-5 px-2 bg-[#5a6ba1] border-b border-[#323c5c] flex items-center text-[10px] font-bold text-[#e5ecff] truncate">
                     {activeNavTab === 'library'
                       ? lang === 'ru'
-                        ? 'Плейлист (8)'
-                        : 'Playlist (8)'
+                        ? `Плейлист (${activePlaylist.length})`
+                        : `Playlist (${activePlaylist.length})`
                       : lang === 'ru'
                         ? 'Сейчас играет'
                         : 'Now Playing'}
@@ -762,7 +795,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
 
                   {/* Clickable Case Playlist */}
                   <div className="flex-1 overflow-y-auto p-1 space-y-0.5 max-h-[128px]">
-                    {PORTFOLIO_CASES.map((item) => {
+                    {activePlaylist.map((item) => {
                       const active = item.id === caseItem.id;
                       return (
                         <button
@@ -932,6 +965,51 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   /* =========================================================
      THEME 2: AI OS v2027 SLEEK VIDEO PLAYER WITH FULLSCREEN
      ========================================================= */
+  if (kinescopeEmbedUrl) {
+    return (
+      <>
+        <div className="overflow-hidden border border-white/10 rounded-xl bg-black">
+          {renderVideoSurface(false)}
+          <div className="px-3 py-2 bg-zinc-950/95 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              {onSelectCase && activePlaylist.length > 1 && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleStepCase(-1)}
+                    aria-label={lang === 'ru' ? 'Предыдущее видео' : 'Previous video'}
+                    className="w-6 h-6 rounded bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <SkipBack className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepCase(1)}
+                    aria-label={lang === 'ru' ? 'Следующее видео' : 'Next video'}
+                    className="w-6 h-6 rounded bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <SkipForward className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+              <span className="font-mono text-[11px] text-zinc-300 truncate">{caseItem.filename}</span>
+            </div>
+            <button
+              type="button"
+              onClick={enterFullscreen}
+              aria-label={lang === 'ru' ? 'Открыть видео на полный экран' : 'Open video fullscreen'}
+              className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[11px] flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <Maximize2 className="w-3 h-3" />
+              <span>{lang === 'ru' ? 'Полный экран' : 'Fullscreen'}</span>
+            </button>
+          </div>
+        </div>
+        {fullscreenOverlay}
+      </>
+    );
+  }
+
   return (
     <>
       <div className="relative w-full aspect-video overflow-hidden border border-white/10 rounded-xl bg-black">

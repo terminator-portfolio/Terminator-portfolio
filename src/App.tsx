@@ -46,7 +46,7 @@ export default function App() {
   const [selectedCase, setSelectedCase] = useState<PortfolioCase | null>(PORTFOLIO_CASES[0]);
   const [briefModules, setBriefModules] = useState<string[]>(['ai-video']);
   const [briefReferenceTitle, setBriefReferenceTitle] = useState<string | undefined>(undefined);
-  const [winampOpen, setWinampOpen] = useState(true);
+  const [winampOpen, setWinampOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [clockText, setClockText] = useState(() => formatClock(new Date()));
 
@@ -198,7 +198,7 @@ export default function App() {
     setUpgradeWizardOpen(false);
     setOsMode('xp');
     setWindows(createInitialXpWindows());
-    setWinampOpen(true);
+    setWinampOpen(false);
   }, []);
 
   const handleArrangeXpWindows = useCallback(() => {

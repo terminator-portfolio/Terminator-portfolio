@@ -55,7 +55,7 @@ export const SITE_CONFIG = {
     ru: 'Один человек, целая студия',
     en: 'One person, a full studio',
   },
-  telegramHandle: '@YOUR_TELEGRAM',
+  telegramHandle: '@denis_aiterminator',
   status: {
     ru: 'Свободен для проектов — Q1/Q2 2027',
     en: 'Available for projects — Q1/Q2 2027',

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Archive,
+  ArrowLeft,
   Check,
   Code2,
   Copy,
@@ -14,16 +15,25 @@ import {
   Info,
   Lock,
   Music,
+  Pause,
+  Play,
   Send,
   Sparkles,
   Terminal,
   Trash2,
 } from 'lucide-react';
-import { PORTFOLIO_CASES, PortfolioCase } from '../data/cases';
+import { PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
 import { Lang, SITE_CONFIG, UI_TEXT } from '../data/config';
+import { getResolvedDemoTracks } from '../data/tracks';
 import { buildBriefText, buildTelegramUrl, WindowId } from '../utils/osLogic';
 import { CasePreviewPlayer } from './CasePreviewPlayer';
-import { XPCdDriveIcon, XPFloppyIcon, XPHardDriveIcon } from './XPIcons';
+import {
+  XPCdDriveIcon,
+  XPFloppyIcon,
+  XPFolderIcon,
+  XPHardDriveIcon,
+  XPWinampIcon,
+} from './XPIcons';
 
 interface CommonViewProps {
   lang: Lang;
@@ -92,7 +102,7 @@ export function AboutManifestoView({
               onClick={onOpenPortfolio}
               className="xp-button xp-button-primary px-3 py-1.5 text-[12px] font-semibold cursor-pointer"
             >
-              {lang === 'ru' ? 'Открыть Портфолио (8 кейсов)' : 'Open Portfolio (8 cases)'}
+              {lang === 'ru' ? 'Открыть Портфолио' : 'Open Portfolio'}
             </button>
             <button
               type="button"
@@ -172,177 +182,537 @@ function getFileIcon(fileType: PortfolioCase['fileType'], theme: 'xp' | 'aios') 
   }
 }
 
+function formatTrackTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
 export function PortfolioExplorerView({
   lang,
   theme,
   onSelectCase,
+  initialSection = 'root',
 }: CommonViewProps & {
   onSelectCase: (caseItem: PortfolioCase) => void;
+  initialSection?: 'root' | 'video' | 'audio';
 }) {
-  const t = UI_TEXT[lang];
-  const [filter, setFilter] = useState<'all' | PortfolioCase['fileType']>('all');
+  const [section, setSection] = useState<'root' | 'video' | 'audio'>(initialSection);
+  const [activeVideoFolderId, setActiveVideoFolderId] = useState<string | null>(null);
 
-  const filteredCases =
-    filter === 'all'
-      ? PORTFOLIO_CASES
-      : PORTFOLIO_CASES.filter((item) => item.fileType === filter);
+  // Sync if caller explicitly switches initial section (e.g. mobile mini-window tap)
+  useEffect(() => {
+    setSection(initialSection);
+    setActiveVideoFolderId(null);
+  }, [initialSection]);
 
-  const filterButtons: Array<{ id: 'all' | PortfolioCase['fileType']; label: string }> = [
-    { id: 'all', label: t.allCategories },
-    { id: 'video', label: lang === 'ru' ? 'Видео / CGI' : 'Video / CGI' },
-    { id: 'web', label: 'Web-MVP' },
-    { id: 'exe', label: lang === 'ru' ? 'Агенты' : 'Agents' },
-    { id: 'audio', label: lang === 'ru' ? 'Аудио' : 'Audio' },
+  // Inline audio player state for the 5 Winamp songs inside the "Аудио" folder
+  const audioTracks = getResolvedDemoTracks();
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
+  const [audioCurrentTime, setAudioCurrentTime] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+
+  const activeVideoFolder =
+    VIDEO_FOLDERS.find((folder) => folder.id === activeVideoFolderId) ?? null;
+
+  const activePlayingTrack =
+    audioTracks.find((tr) => tr.id === playingTrackId) ?? null;
+
+  // Stop inline audio preview whenever leaving the Audio folder or unmounting
+  useEffect(() => {
+    if (section !== 'audio' && audioElRef.current) {
+      audioElRef.current.pause();
+      setPlayingTrackId(null);
+      setAudioCurrentTime(0);
+    }
+  }, [section]);
+
+  useEffect(() => {
+    return () => {
+      if (audioElRef.current) {
+        audioElRef.current.pause();
+      }
+    };
+  }, []);
+
+  const handleGoBack = () => {
+    if (section === 'video' && activeVideoFolderId) {
+      setActiveVideoFolderId(null);
+      return;
+    }
+    setSection('root');
+    setActiveVideoFolderId(null);
+  };
+
+  const handleToggleTrack = (trackId: string, url: string, fallbackDuration: number) => {
+    const audio = audioElRef.current;
+    if (!audio) return;
+
+    if (playingTrackId === trackId) {
+      if (audio.paused) {
+        audio.play().catch(() => setPlayingTrackId(null));
+      } else {
+        audio.pause();
+        setPlayingTrackId(null);
+      }
+      return;
+    }
+
+    audio.src = url;
+    audio.load();
+    setAudioCurrentTime(0);
+    setAudioDuration(fallbackDuration);
+    setPlayingTrackId(trackId);
+    audio.play().catch(() => setPlayingTrackId(null));
+  };
+
+  const handleStopTrack = () => {
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+      audioElRef.current.currentTime = 0;
+    }
+    setPlayingTrackId(null);
+    setAudioCurrentTime(0);
+  };
+
+  const rootFolders = [
+    {
+      id: 'video' as const,
+      label: lang === 'ru' ? 'Видео' : 'Video',
+      meta: lang === 'ru' ? `${VIDEO_FOLDERS.length} папок` : `${VIDEO_FOLDERS.length} folders`,
+    },
+    {
+      id: 'audio' as const,
+      label: lang === 'ru' ? 'Аудио' : 'Audio',
+      meta: lang === 'ru' ? `${audioTracks.length} треков` : `${audioTracks.length} tracks`,
+    },
   ];
+
+  const addressSuffix =
+    section === 'video'
+      ? activeVideoFolder
+        ? `\\${lang === 'ru' ? 'Видео' : 'Video'}\\${activeVideoFolder.folderName[lang]}`
+        : `\\${lang === 'ru' ? 'Видео' : 'Video'}`
+      : section === 'audio'
+        ? `\\${lang === 'ru' ? 'Аудио' : 'Audio'}`
+        : '';
+
+  const statusCountText =
+    section === 'root'
+      ? lang === 'ru'
+        ? 'Папок: 2'
+        : '2 folders'
+      : section === 'video'
+        ? activeVideoFolder
+          ? lang === 'ru'
+            ? `Файлов: ${activeVideoFolder.items.length}`
+            : `${activeVideoFolder.items.length} file(s)`
+          : lang === 'ru'
+            ? `Папок: ${VIDEO_FOLDERS.length}`
+            : `${VIDEO_FOLDERS.length} folders`
+        : lang === 'ru'
+          ? `Файлов: ${audioTracks.length}`
+          : `${audioTracks.length} files`;
+
+  const statusHintText =
+    section === 'root'
+      ? lang === 'ru'
+        ? 'Выберите папку Видео или Аудио'
+        : 'Open Video or Audio folder'
+      : section === 'video'
+        ? activeVideoFolder
+          ? lang === 'ru'
+            ? 'Нажмите на файл для просмотра в Windows Media Player'
+            : 'Click file to play in Windows Media Player'
+          : lang === 'ru'
+            ? 'Выберите папку с направлением видео'
+            : 'Open a video category folder'
+        : lang === 'ru'
+          ? 'Нажмите на файл Winamp для воспроизведения'
+          : 'Click any Winamp file to play';
+
+  const sharedAudioTag = (
+    <audio
+      ref={audioElRef}
+      onTimeUpdate={(e) => setAudioCurrentTime(e.currentTarget.currentTime)}
+      onLoadedMetadata={(e) => {
+        if (Number.isFinite(e.currentTarget.duration)) {
+          setAudioDuration(e.currentTarget.duration);
+        }
+      }}
+      onEnded={() => {
+        const idx = audioTracks.findIndex((tr) => tr.id === playingTrackId);
+        if (idx >= 0) {
+          const nextTrack = audioTracks[(idx + 1) % audioTracks.length];
+          handleToggleTrack(nextTrack.id, nextTrack.url, nextTrack.duration);
+        } else {
+          setPlayingTrackId(null);
+        }
+      }}
+    />
+  );
 
   if (theme === 'xp') {
     return (
       <div className="h-full flex flex-col bg-white text-black">
-        {/* XP Address bar */}
+        {sharedAudioTag}
+
+        {/* Classic XP Explorer Address Bar */}
         <div className="px-3 py-1.5 bg-[#ece9d8] border-b border-[#aca899] flex items-center gap-2 text-[11px] shrink-0">
-          <span className="text-zinc-600">{lang === 'ru' ? 'Адрес:' : 'Address:'}</span>
-          <div className="flex-1 bg-white border border-[#7f9db9] px-2 py-0.5 flex items-center gap-1.5 text-zinc-900">
-            <FolderOpen className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          {section !== 'root' && (
+            <button
+              type="button"
+              onClick={handleGoBack}
+              className="xp-button px-2 py-0.5 text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-3 h-3" />
+              <span>{lang === 'ru' ? 'Назад' : 'Back'}</span>
+            </button>
+          )}
+          <span className="text-zinc-600 shrink-0">{lang === 'ru' ? 'Адрес:' : 'Address:'}</span>
+          <div className="flex-1 min-w-0 bg-white border border-[#7f9db9] px-2 py-0.5 flex items-center gap-1.5 text-zinc-900">
+            <XPFolderIcon size={14} className="shrink-0" />
             <span className="truncate font-mono text-[11px]">
               D:\RENDER_FARM\{lang === 'ru' ? 'Портфолио_2027' : 'Portfolio_2027'}
+              {addressSuffix}
             </span>
           </div>
         </div>
 
-        {/* Category Filter strip */}
-        <div className="px-3 py-2 bg-[#f6f5ef] border-b border-[#dcd8cb] flex items-center gap-1.5 overflow-x-auto shrink-0">
-          {filterButtons.map((btn) => (
-            <button
-              key={btn.id}
-              type="button"
-              onClick={() => setFilter(btn.id)}
-              className={`px-2.5 py-1 text-[11px] rounded-[2px] whitespace-nowrap cursor-pointer ${
-                filter === btn.id
-                  ? 'bg-[#316ac5] text-white font-semibold'
-                  : 'xp-button text-zinc-800'
-              }`}
-            >
-              {btn.label}
-            </button>
-          ))}
+        {/* Classic Windows XP Explorer Icon Canvas */}
+        <div className="p-4 overflow-y-auto flex-1 bg-white">
+          {section === 'root' ? (
+            /* ROOT: ONLY 2 FOLDERS — ВИДЕО & АУДИО */
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 items-start">
+              {rootFolders.map((folder) => (
+                <button
+                  key={folder.id}
+                  type="button"
+                  onClick={() => setSection(folder.id)}
+                  className="group flex flex-col items-center text-center gap-1.5 p-3 rounded-[3px] border border-transparent hover:border-[#b9d0f6] hover:bg-[#eef4ff] focus:bg-[#316ac5]/15 transition-colors cursor-pointer"
+                >
+                  <XPFolderIcon size={54} />
+                  <span className="text-[11px] font-normal text-zinc-900 group-hover:text-[#0b3c91] leading-tight">
+                    {folder.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : section === 'video' ? (
+            activeVideoFolder ? (
+              /* INSIDE ONE OF THE 7 VIDEO SUBFOLDERS */
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#dcd8cb]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <XPFolderIcon size={24} />
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-bold text-[#003c74] truncate">
+                        {activeVideoFolder.folderName[lang]}
+                      </div>
+                      <div className="text-[11px] text-zinc-600 truncate">
+                        {activeVideoFolder.subtitle[lang]}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveVideoFolderId(null)}
+                    className="xp-button px-2.5 py-1 text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3 h-3" />
+                    <span>{lang === 'ru' ? 'К папкам' : 'Folders'}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {activeVideoFolder.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectCase(item)}
+                      className="group text-left p-2.5 rounded-[3px] border border-[#dcd8cb] hover:border-[#316ac5] hover:bg-[#eef4ff] transition-colors flex items-start gap-2.5 cursor-pointer"
+                    >
+                      <div className="relative w-16 h-11 rounded bg-zinc-900 border border-[#7f9db9] overflow-hidden flex items-center justify-center shrink-0">
+                        {item.previewImage ? (
+                          <img
+                            src={item.previewImage}
+                            alt={item.title[lang]}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          getFileIcon(item.fileType, 'xp')
+                        )}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-black/20 flex items-center justify-center"
+                        >
+                          <span className="w-6 h-6 rounded-full bg-black/65 border border-white/70 flex items-center justify-center shadow-sm group-hover:scale-110 group-hover:bg-[#1b6be0] transition-all">
+                            <Play className="w-3 h-3 fill-white text-white ml-0.5" />
+                          </span>
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-bold text-[#0b3c91] group-hover:underline truncate font-mono">
+                          {item.filename}
+                        </div>
+                        <div className="text-[12px] text-zinc-900 font-medium leading-snug line-clamp-2 mt-0.5">
+                          {item.title[lang]}
+                        </div>
+                        <div className="text-[10px] text-zinc-600 mt-1 truncate">
+                          {item.category[lang]} · {item.duration[lang]}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              /* INSIDE VIDEO FOLDER: ALL 7 SUBFOLDERS WITH NEW YELLOW XP FOLDER ICON */
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4 items-start">
+                {VIDEO_FOLDERS.map((folder) => (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    onClick={() => setActiveVideoFolderId(folder.id)}
+                    className="group flex flex-col items-center text-center gap-1.5 p-2 rounded-[3px] border border-transparent hover:border-[#b9d0f6] hover:bg-[#eef4ff] transition-colors cursor-pointer"
+                  >
+                    <XPFolderIcon size={48} />
+                    <span className="text-[11.5px] font-medium text-zinc-900 group-hover:text-[#0b3c91] leading-snug break-words w-full">
+                      {folder.folderName[lang]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )
+          ) : (
+            /* INSIDE AUDIO FOLDER: 5 WINAMP FILES AS CLASSIC EXPLORER ICONS (NOT LIST ROWS) */
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4 items-start">
+              {audioTracks.map((track) => {
+                const isActive = playingTrackId === track.id;
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    onClick={() => handleToggleTrack(track.id, track.url, track.duration)}
+                    aria-label={`${isActive ? 'Pause' : 'Play'} ${track.title}.mp3`}
+                    className={`group flex flex-col items-center text-center gap-1.5 p-2 rounded-[3px] border transition-colors cursor-pointer ${
+                      isActive
+                        ? 'border-[#316ac5] bg-[#dce8fb]'
+                        : 'border-transparent hover:border-[#b9d0f6] hover:bg-[#eef4ff]'
+                    }`}
+                  >
+                    <XPWinampIcon size={48} />
+                    <span
+                      className={`text-[11px] leading-snug break-words px-1 py-0.5 rounded-[2px] w-full ${
+                        isActive
+                          ? 'bg-[#316ac5] text-white font-semibold'
+                          : 'text-zinc-900 group-hover:text-[#0b3c91] font-medium'
+                      }`}
+                    >
+                      {track.title}.mp3
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Classic Explorer File Grid */}
-        <div className="p-3 grid grid-cols-2 gap-2.5 overflow-y-auto flex-1">
-          {filteredCases.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectCase(item)}
-              className="group text-left p-2.5 rounded-[3px] border border-[#dcd8cb] hover:border-[#316ac5] hover:bg-[#eef4ff] transition-colors flex items-start gap-2.5 cursor-pointer"
-            >
-              <div className="w-10 h-10 rounded bg-[#f4f3ec] border border-[#d6d2c4] flex items-center justify-center shrink-0">
-                {getFileIcon(item.fileType, 'xp')}
+        {/* Classic XP Explorer Status Bar (with inline playback readout when playing an MP3) */}
+        <div className="px-3 py-1 bg-[#ece9d8] border-t border-[#aca899] text-[11px] text-zinc-700 flex items-center justify-between gap-2 shrink-0">
+          {activePlayingTrack && section === 'audio' ? (
+            <>
+              <span className="truncate font-medium text-[#003c74] flex items-center gap-1.5">
+                <Play className="w-3 h-3 fill-current shrink-0" />
+                <span className="truncate">{activePlayingTrack.title}.mp3</span>
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-mono text-[10.5px] tabular-nums">
+                  {formatTrackTime(audioCurrentTime)} /{' '}
+                  {formatTrackTime(audioDuration || activePlayingTrack.duration)}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleStopTrack}
+                  aria-label="Pause audio"
+                  className="xp-button px-1.5 py-0.5 text-[10px] flex items-center gap-1 cursor-pointer"
+                >
+                  <Pause className="w-2.5 h-2.5" />
+                  <span>{lang === 'ru' ? 'Стоп' : 'Stop'}</span>
+                </button>
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-bold text-[#0b3c91] group-hover:underline truncate font-mono">
-                  {item.filename}
-                </div>
-                <div className="text-[12px] text-zinc-900 font-medium leading-snug line-clamp-2 mt-0.5">
-                  {item.title[lang]}
-                </div>
-                <div className="text-[10px] text-zinc-600 mt-1 truncate">
-                  {item.category[lang]} · {item.duration[lang]}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        <div className="px-3 py-1 bg-[#ece9d8] border-t border-[#aca899] text-[11px] text-zinc-700 flex items-center justify-between shrink-0">
-          <span>
-            {lang === 'ru'
-              ? `Объектов: ${filteredCases.length}`
-              : `${filteredCases.length} items`}
-          </span>
-          <span>
-            {lang === 'ru' ? 'Нажмите на файл для просмотра кейса' : 'Click any file to inspect case'}
-          </span>
+            </>
+          ) : (
+            <>
+              <span>{statusCountText}</span>
+              <span className="truncate">{statusHintText}</span>
+            </>
+          )}
         </div>
       </div>
     );
   }
 
+  /* AI OS v2027 MODE */
   return (
     <div className="p-5 space-y-4">
+      {sharedAudioTag}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="aios-display text-lg font-semibold text-white">
-            {lang === 'ru' ? 'Портфолио модулей' : 'Project Modules'}
-          </h3>
-          <p className="text-xs text-zinc-400">
-            {lang === 'ru'
-              ? '8 направлений коммерческого AI-продакшна и разработки'
-              : '8 commercial AI production & full-stack engineering modules'}
-          </p>
+        <div className="flex items-center gap-2.5 min-w-0">
+          {section !== 'root' && (
+            <button
+              type="button"
+              onClick={handleGoBack}
+              className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{lang === 'ru' ? 'Назад' : 'Back'}</span>
+            </button>
+          )}
+          <div className="min-w-0">
+            <h3 className="aios-display text-lg font-semibold text-white truncate">
+              {section === 'root'
+                ? lang === 'ru'
+                  ? 'Портфолио_2027'
+                  : 'Portfolio_2027'
+                : section === 'video'
+                  ? activeVideoFolder
+                    ? activeVideoFolder.folderName[lang]
+                    : lang === 'ru'
+                      ? 'Видео'
+                      : 'Video'
+                  : lang === 'ru'
+                    ? 'Аудио'
+                    : 'Audio'}
+            </h3>
+            <p className="text-xs text-zinc-400 truncate">{statusCountText}</p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.05] border border-white/[0.08]">
-          {filterButtons.map((btn) => (
+        {activePlayingTrack && section === 'audio' && (
+          <button
+            type="button"
+            onClick={handleStopTrack}
+            className="px-2.5 py-1 rounded-lg bg-sky-400/15 border border-sky-400/35 text-xs text-sky-300 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Pause className="w-3.5 h-3.5" />
+            <span className="font-mono tabular-nums">
+              {formatTrackTime(audioCurrentTime)} /{' '}
+              {formatTrackTime(audioDuration || activePlayingTrack.duration)}
+            </span>
+          </button>
+        )}
+      </div>
+
+      {section === 'root' ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          {rootFolders.map((folder) => (
             <button
-              key={btn.id}
+              key={folder.id}
               type="button"
-              onClick={() => setFilter(btn.id)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                filter === btn.id
-                  ? 'bg-sky-400 text-slate-950'
-                  : 'text-zinc-300 hover:text-white'
-              }`}
+              onClick={() => setSection(folder.id)}
+              className="group flex flex-col items-center text-center gap-2 p-4 rounded-xl border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.07] hover:border-sky-400/40 transition-all cursor-pointer"
             >
-              {btn.label}
+              <XPFolderIcon size={52} />
+              <div>
+                <div className="text-sm font-normal text-white group-hover:text-sky-300">
+                  {folder.label}
+                </div>
+                <div className="text-[11px] text-zinc-400 mt-0.5">{folder.meta}</div>
+              </div>
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        {filteredCases.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelectCase(item)}
-            className="group text-left rounded-xl overflow-hidden border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.06] hover:border-sky-400/40 transition-all cursor-pointer flex flex-col"
-          >
-            <div className={`h-28 w-full relative overflow-hidden bg-gradient-to-br ${item.gradient}`}>
-              {item.previewImage ? (
-                <img
-                  src={item.previewImage}
-                  alt={item.title[lang]}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-white/60">
-                  {getFileIcon(item.fileType, 'aios')}
+      ) : section === 'video' ? (
+        activeVideoFolder ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {activeVideoFolder.items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectCase(item)}
+                className="group text-left rounded-xl overflow-hidden border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.06] hover:border-sky-400/40 transition-all cursor-pointer flex flex-col"
+              >
+                <div className={`h-28 w-full relative overflow-hidden bg-gradient-to-br ${item.gradient}`}>
+                  {item.previewImage ? (
+                    <img
+                      src={item.previewImage}
+                      alt={item.title[lang]}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-white/60">
+                      {getFileIcon(item.fileType, 'aios')}
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+                  <div className="absolute bottom-2 left-3 right-3 text-[11px] font-mono text-zinc-200 truncate">
+                    {item.filename}
+                  </div>
                 </div>
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
-              <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-[11px] font-mono text-zinc-200">
-                <span className="truncate">{item.filename}</span>
-              </div>
-            </div>
-
-            <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
-              <div>
-                <h4 className="text-[13px] font-semibold text-white group-hover:text-sky-300 transition-colors leading-snug">
-                  {item.title[lang]}
-                </h4>
-                <p className="text-xs text-zinc-400 line-clamp-2 mt-1">{item.description[lang]}</p>
-              </div>
-              <div className="pt-2 text-[11px] text-zinc-400 flex items-center gap-1.5 truncate">
-                <span>{item.category[lang]}</span>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{item.duration[lang]}</span>
-              </div>
-            </div>
-          </button>
-        ))}
-      </div>
+                <div className="p-3.5 space-y-1.5">
+                  <h4 className="text-[13px] font-semibold text-white group-hover:text-sky-300 transition-colors leading-snug">
+                    {item.title[lang]}
+                  </h4>
+                  <p className="text-xs text-zinc-400 line-clamp-2">{item.description[lang]}</p>
+                  <div className="pt-1 text-[11px] text-zinc-400 tabular-nums">
+                    {item.category[lang]} · {item.duration[lang]}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {VIDEO_FOLDERS.map((folder) => (
+              <button
+                key={folder.id}
+                type="button"
+                onClick={() => setActiveVideoFolderId(folder.id)}
+                className="group flex flex-col items-center text-center gap-2 p-3.5 rounded-xl border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.07] hover:border-sky-400/40 transition-all cursor-pointer"
+              >
+                <XPFolderIcon size={46} />
+                <span className="text-xs font-medium text-white group-hover:text-sky-300 leading-snug break-words w-full">
+                  {folder.folderName[lang]}
+                </span>
+              </button>
+            ))}
+          </div>
+        )
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {audioTracks.map((track) => {
+            const isActive = playingTrackId === track.id;
+            return (
+              <button
+                key={track.id}
+                type="button"
+                onClick={() => handleToggleTrack(track.id, track.url, track.duration)}
+                aria-label={`${isActive ? 'Pause' : 'Play'} ${track.title}.mp3`}
+                className={`group flex flex-col items-center text-center gap-2 p-3.5 rounded-xl border transition-all cursor-pointer ${
+                  isActive
+                    ? 'border-sky-400/60 bg-sky-400/12'
+                    : 'border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.07] hover:border-sky-400/35'
+                }`}
+              >
+                <XPWinampIcon size={46} />
+                <span
+                  className={`text-xs leading-snug break-words w-full ${
+                    isActive ? 'text-sky-300 font-semibold' : 'text-zinc-100 group-hover:text-white'
+                  }`}
+                >
+                  {track.title}.mp3
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

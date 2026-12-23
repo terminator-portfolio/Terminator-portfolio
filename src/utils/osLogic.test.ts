@@ -8,20 +8,24 @@ import {
   createInitialXpWindows,
   focusWindowState,
   generateWavBytes,
+  getKinescopeEmbedUrl,
   minimizeWindowState,
   openWindowState,
   searchCommands,
 } from './osLogic';
-import { PORTFOLIO_CASES } from '../data/cases';
+import { PORTFOLIO_CASES, VIDEO_FOLDERS } from '../data/cases';
+import { SITE_CONFIG } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
 
-test('window manager opens, focuses, minimizes, and closes windows with monotonic z-index', () => {
+test('window manager starts with all windows closed and handles open, focus, minimize, close with monotonic z-index', () => {
   const initial = createInitialXpWindows();
-  assert.equal(initial.about.isOpen, true);
-  assert.equal(initial.portfolio.isOpen, true);
-  assert.equal(initial['my-computer'].isOpen, false);
+  for (const win of Object.values(initial)) {
+    assert.equal(win.isOpen, false, `Expected ${win.id} to start closed`);
+  }
 
-  const opened = openWindowState(initial, 'my-computer');
+  const withAbout = openWindowState(initial, 'about');
+  const withPortfolio = openWindowState(withAbout, 'portfolio');
+  const opened = openWindowState(withPortfolio, 'my-computer');
   assert.equal(opened['my-computer'].isOpen, true);
   assert.equal(opened['my-computer'].isMinimized, false);
   assert.ok(opened['my-computer'].zIndex > opened.portfolio.zIndex);
@@ -55,8 +59,9 @@ test('buildBriefText and buildTelegramUrl encode RU and EN briefs properly', () 
   assert.match(ruBrief, /Сайты и Web-MVP/);
   assert.match(ruBrief, /Нужно к пятнице/);
 
-  const url = buildTelegramUrl('@YOUR_TELEGRAM', ruBrief);
-  assert.ok(url.startsWith('https://t.me/YOUR_TELEGRAM?text='));
+  assert.equal(SITE_CONFIG.telegramHandle, '@denis_aiterminator');
+  const url = buildTelegramUrl(SITE_CONFIG.telegramHandle, ruBrief);
+  assert.ok(url.startsWith('https://t.me/denis_aiterminator?text='));
   assert.ok(url.includes(encodeURIComponent('AI-Видео')));
 
   const enBrief = buildBriefText('en', ['ai-agents'], 'Need CRM bot');
@@ -72,6 +77,44 @@ test('searchCommands filters across windows, all 8 cases, and system actions', (
 
   const downgradeResults = searchCommands('Windows XP', 'en', PORTFOLIO_CASES, 'aios');
   assert.ok(downgradeResults.some((item) => item.action === 'downgrade-xp'));
+});
+
+test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ролик для ТЦ and 15 real Kinescope videos', () => {
+  assert.equal(VIDEO_FOLDERS.length, 7);
+  const ruNames = VIDEO_FOLDERS.map((f) => f.folderName.ru);
+  assert.deepEqual(ruNames, [
+    'Корпоративный ролик',
+    'Ролик для ТЦ',
+    'Цифровые аватары',
+    'Музыкальное видео',
+    'Motion Design',
+    'Рекламный ролик',
+    'Видео для Marketplace',
+  ]);
+  const byId = Object.fromEntries(VIDEO_FOLDERS.map((f) => [f.id, f.items]));
+  assert.equal(byId['corporate-video'].length, 2);
+  assert.equal(byId['mall-billboard'].length, 3);
+  assert.equal(byId['music-video'].length, 2);
+  assert.equal(byId['commercial-video'].length, 6);
+  assert.equal(byId['marketplace-video'].length, 2);
+
+  const kinescopeCases = VIDEO_FOLDERS.flatMap((f) => f.items).filter((item) =>
+    Boolean(getKinescopeEmbedUrl(item.videoUrl))
+  );
+  assert.equal(kinescopeCases.length, 15);
+});
+
+test('getKinescopeEmbedUrl converts watch and embed links cleanly and rejects non-Kinescope URLs', () => {
+  assert.equal(
+    getKinescopeEmbedUrl('https://kinescope.io/53NsdZZ1QVTq13EpTq2g2y'),
+    'https://kinescope.io/embed/53NsdZZ1QVTq13EpTq2g2y'
+  );
+  assert.equal(
+    getKinescopeEmbedUrl('https://kinescope.io/embed/dwpy413sJqBX9YFNYh5cBN?t=10'),
+    'https://kinescope.io/embed/dwpy413sJqBX9YFNYh5cBN'
+  );
+  assert.equal(getKinescopeEmbedUrl('https://example.com/video.mp4'), null);
+  assert.equal(getKinescopeEmbedUrl(''), null);
 });
 
 test('getResolvedDemoTracks returns exactly the 5 custom MP3 tracks', () => {

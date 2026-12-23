@@ -48,14 +48,14 @@ export function XPMyComputerIcon({ size = 40, className = '' }: IconProps) {
   return <XPAssetIcon src="./assets/xp-icons/my_computer.png" alt="My Computer" size={size} className={className} />;
 }
 
-/** Classic Microsoft Word Document icon for обо_мне.txt */
+/** Original Windows XP Notepad icon (notepad.ico) for обо_мне.txt */
 export function XPNotepadIcon({ size = 40, className = '' }: IconProps) {
-  return <XPAssetIcon src="./assets/xp-icons/word_doc.png" alt="New Word Document" size={size} className={className} />;
+  return <XPAssetIcon src="./assets/xp-icons/notepad.png" alt="Notepad" size={size} className={className} />;
 }
 
-/** Original Windows XP Explorer Folder (explorer.ico) */
+/** Authentic classic yellow Windows XP open folder icon */
 export function XPFolderIcon({ size = 40, className = '' }: IconProps) {
-  return <XPAssetIcon src="./assets/xp-icons/explorer.png" alt="Portfolio Folder" size={size} className={className} />;
+  return <XPAssetIcon src="./assets/xp-icons/folder_xp.png" alt="Folder" size={size} className={className} />;
 }
 
 /** Classic Winamp lightning bolt icon */

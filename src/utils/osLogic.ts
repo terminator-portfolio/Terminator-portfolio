@@ -151,7 +151,7 @@ export function createInitialXpWindows(): WindowRegistry {
     },
     about: {
       id: 'about',
-      isOpen: true,
+      isOpen: false,
       isMinimized: false,
       zIndex: 12,
       x: 132,
@@ -161,7 +161,7 @@ export function createInitialXpWindows(): WindowRegistry {
     },
     portfolio: {
       id: 'portfolio',
-      isOpen: true,
+      isOpen: false,
       isMinimized: false,
       zIndex: 13,
       x: 620,
@@ -278,7 +278,7 @@ export function createInitialAiosWindows(): WindowRegistry {
     ...base,
     about: {
       ...base.about,
-      isOpen: true,
+      isOpen: false,
       isMinimized: false,
       zIndex: 12,
       x: 72,
@@ -288,7 +288,7 @@ export function createInitialAiosWindows(): WindowRegistry {
     },
     portfolio: {
       ...base.portfolio,
-      isOpen: true,
+      isOpen: false,
       isMinimized: false,
       zIndex: 13,
       x: 608,
@@ -385,7 +385,7 @@ export function buildBriefText(
 }
 
 export function buildTelegramUrl(handle: string, briefText: string): string {
-  const cleanHandle = handle.trim().replace(/^@/, '') || 'YOUR_TELEGRAM';
+  const cleanHandle = handle.trim().replace(/^@/, '') || 'denis_aiterminator';
   const encoded = encodeURIComponent(briefText);
   return `https://t.me/${cleanHandle}?text=${encoded}`;
 }
@@ -616,3 +616,17 @@ export function generateWavBytes(spec: SynthTrackSpec, sampleRate = 22050): Uint
 
   return new Uint8Array(buffer);
 }
+
+/**
+ * Converts a Kinescope video link (https://kinescope.io/<id> or https://kinescope.io/embed/<id>)
+ * into a clean iframe embed URL (https://kinescope.io/embed/<id>).
+ */
+export function getKinescopeEmbedUrl(url?: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^https?:\/\/(?:www\.)?kinescope\.io\/(?:embed\/)?([A-Za-z0-9_-]+)(?:[/?#].*)?$/i);
+  if (!match) return null;
+  return `https://kinescope.io/embed/${match[1]}`;
+}
+
