@@ -1,0 +1,1084 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowDownToLine,
+  BookOpen,
+  Code2,
+  Cpu,
+  Disc,
+  Film,
+  FolderKanban,
+  FolderOpen,
+  History,
+  Lock,
+  Minus,
+  Music2,
+  Pause,
+  Play,
+  Send,
+  SkipBack,
+  SkipForward,
+  Terminal,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { PORTFOLIO_CASES, PortfolioCase } from '../data/cases';
+import { Lang, OSMode, SITE_CONFIG, UI_TEXT } from '../data/config';
+import { getResolvedDemoTracks } from '../data/tracks';
+import { buildBriefText, buildTelegramUrl, WindowId } from '../utils/osLogic';
+import { SoundEngineView } from './SoundEngineView';
+import {
+  AboutManifestoView,
+  ArsenalView,
+  CaseDetailView,
+  MissionBriefView,
+  MissionLogView,
+  MyComputerView,
+  NdaVaultView,
+  PortfolioExplorerView,
+  RecycleBinView,
+  ResumeEasterEggView,
+  SystemInfoView,
+} from './WindowContents';
+import {
+  XPContactsIcon,
+  XPFolderIcon,
+  XPInfoBalloonIcon,
+  XPMyComputerIcon,
+  XPNotepadIcon,
+  XPRecycleBinIcon,
+  XPUpgradeExeIcon,
+  XPWinampIcon,
+  XPZipArchiveIcon,
+} from './XPIcons';
+
+interface MobileOSProps {
+  osMode: OSMode;
+  lang: Lang;
+  wallpaperUrl: string;
+  clockText: string;
+  selectedCase: PortfolioCase | null;
+  briefModules: string[];
+  briefReferenceTitle?: string;
+  onToggleLang: () => void;
+  onSelectCase: (item: PortfolioCase) => void;
+  onOrderSimilar: (item: PortfolioCase) => void;
+  onToggleBriefModule: (moduleId: string) => void;
+  onClearBriefReference: () => void;
+  onOpenUpgradeWizard: () => void;
+  onDowngradeToXp: () => void;
+}
+
+/** Authentic Mini Winamp 2.9 widget for the miniature XP mobile desktop */
+function MiniWinampWidget({ onExpand }: { onExpand: () => void }) {
+  const tracks = getResolvedDemoTracks();
+  const [trackIdx, setTrackIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [tick, setTick] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const activeTrack = tracks[trackIdx] ?? tracks[0];
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.src = activeTrack.url;
+    audio.load();
+    if (playing) {
+      audio.play().catch(() => setPlaying(false));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trackIdx]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), 160);
+    return () => window.clearInterval(id);
+  }, [playing]);
+
+  const togglePlay = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+    } else {
+      audio
+        .play()
+        .then(() => setPlaying(true))
+        .catch(() => setPlaying(false));
+    }
+  };
+
+  return (
+    <div className="rounded-[3px] overflow-hidden border border-[#566073] bg-gradient-to-b from-[#343b4a] via-[#1f2430] to-[#151922] shadow-[0_6px_16px_rgba(0,0,0,0.45)] flex flex-col justify-between">
+      <audio
+        ref={audioRef}
+        onEnded={() => setTrackIdx((i) => (i + 1) % tracks.length)}
+      />
+
+      {/* Winamp Mini Titlebar */}
+      <div className="h-[18px] px-1.5 bg-gradient-to-r from-[#233252] via-[#374a70] to-[#233252] border-b border-black/50 flex items-center justify-between text-[9px] font-bold tracking-wider text-[#d9e5ff]">
+        <span className="truncate">WINAMP Mobile</span>
+        <button
+          type="button"
+          onClick={onExpand}
+          aria-label="Open full audio player"
+          className="text-[9px] text-amber-300 hover:underline cursor-pointer"
+        >
+          EQ
+        </button>
+      </div>
+
+      {/* LCD Screen with green spectrum bars + seek slider + transport */}
+      <div className="p-1.5 flex-1 flex flex-col justify-between gap-1.5">
+        <div className="bg-black border border-[#475569] rounded-[2px] p-1.5 flex items-end gap-1.5">
+          {/* Mini spectrum */}
+          <div className="flex items-end gap-[2px] h-9 w-12 shrink-0">
+            {[0.4, 0.85, 0.65, 1, 0.72, 0.5, 0.9, 0.55].map((base, idx) => {
+              const dynamic = playing
+                ? 0.25 + 0.75 * Math.abs(Math.sin(tick * 0.7 + idx * 0.9))
+                : base * 0.65;
+              return (
+                <span
+                  key={idx}
+                  style={{ height: `${Math.max(18, Math.round(dynamic * 100))}%` }}
+                  className="flex-1 bg-gradient-to-t from-[#22c55e] via-[#84cc16] to-[#facc15] rounded-t-[1px]"
+                />
+              );
+            })}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[9px] font-mono text-[#4ade80] truncate leading-tight">
+              {activeTrack.title}
+            </div>
+            <div className="text-[8px] font-mono text-zinc-400 mt-1 flex items-center justify-between">
+              <span>128 kbps · 44kHz</span>
+              <span className="text-[#4ade80]">{playing ? 'PLAY' : 'READY'}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Classic Winamp LCD seek rail */}
+        <div className="h-2 rounded-[2px] bg-[#0e121a] border border-[#3f4b61] p-[2px] flex items-center">
+          <div
+            style={{ width: playing ? `${22 + ((tick * 7) % 72)}%` : '28%' }}
+            className="h-full rounded-[1px] bg-gradient-to-r from-[#22c55e] to-[#facc15]"
+          />
+        </div>
+
+        {/* Classic Winamp transport buttons */}
+        <div className="flex items-center justify-between gap-1">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setTrackIdx((i) => (i - 1 + tracks.length) % tracks.length)}
+              aria-label="Previous track"
+              className="w-6 h-5 rounded-[2px] bg-gradient-to-b from-[#cfd8e6] to-[#8f9cb3] border border-[#334155] text-[#111827] flex items-center justify-center cursor-pointer"
+            >
+              <SkipBack className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label={playing ? 'Pause Winamp' : 'Play Winamp'}
+              className="w-7 h-5 rounded-[2px] bg-gradient-to-b from-[#d8e3f2] to-[#98a8c2] border border-[#334155] text-[#111827] flex items-center justify-center cursor-pointer"
+            >
+              {playing ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3 ml-0.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrackIdx((i) => (i + 1) % tracks.length)}
+              aria-label="Next track"
+              className="w-6 h-5 rounded-[2px] bg-gradient-to-b from-[#cfd8e6] to-[#8f9cb3] border border-[#334155] text-[#111827] flex items-center justify-center cursor-pointer"
+            >
+              <SkipForward className="w-3 h-3" />
+            </button>
+          </div>
+          <XPWinampIcon size={16} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MobileOS({
+  osMode,
+  lang,
+  wallpaperUrl,
+  clockText,
+  selectedCase,
+  briefModules,
+  briefReferenceTitle,
+  onToggleLang,
+  onSelectCase,
+  onOrderSimilar,
+  onToggleBriefModule,
+  onClearBriefReference,
+  onOpenUpgradeWizard,
+  onDowngradeToXp,
+}: MobileOSProps) {
+  const t = UI_TEXT[lang];
+  const isXp = osMode !== 'aios';
+
+  // Modal/focused overlay window when tapping any icon or case
+  const [overlayWindow, setOverlayWindow] = useState<WindowId | null>(null);
+  // Desktop mini windows open state on the miniature desktop
+  const [miniAboutOpen, setMiniAboutOpen] = useState(true);
+  const [miniPortfolioOpen, setMiniPortfolioOpen] = useState(true);
+  const [miniBriefOpen, setMiniBriefOpen] = useState(true);
+  const [balloonOpen, setBalloonOpen] = useState(true);
+  const [startMenuOpen, setStartMenuOpen] = useState(false);
+  const [resolvedBg, setResolvedBg] = useState(wallpaperUrl);
+
+  useEffect(() => {
+    setResolvedBg(wallpaperUrl);
+  }, [wallpaperUrl]);
+
+  const handleOpenCase = (item: PortfolioCase) => {
+    onSelectCase(item);
+    setOverlayWindow('case-viewer');
+  };
+
+  const handleOrderSimilar = (item: PortfolioCase) => {
+    onOrderSimilar(item);
+    setOverlayWindow('contacts');
+  };
+
+  const quickBriefText = buildBriefText(lang, briefModules, '', briefReferenceTitle);
+  const quickTelegramUrl = buildTelegramUrl(SITE_CONFIG.telegramHandle, quickBriefText);
+
+  const quickModules = SITE_CONFIG.briefModules.slice(0, 3);
+
+  const getOverlayTitle = (id: WindowId): string => {
+    switch (id) {
+      case 'my-computer':
+        return t.myComputer;
+      case 'about':
+        return isXp ? `${t.aboutFile} — ${lang === 'ru' ? 'Блокнот' : 'Notepad'}` : t.dockManifesto;
+      case 'portfolio':
+        return isXp ? t.portfolioFolder : t.dockModules;
+      case 'case-viewer':
+        return isXp
+          ? selectedCase
+            ? `Windows Media Player — ${selectedCase.filename}`
+            : 'Windows Media Player'
+          : selectedCase
+            ? selectedCase.filename
+            : t.dockModules;
+      case 'nda':
+        return isXp ? t.ndaFile : t.dockNda;
+      case 'contacts':
+        return isXp ? t.missionTitle : t.dockDeploy;
+      case 'recycle-bin':
+        return t.recycleBin;
+      case 'resume-2001':
+        return `A:\\${t.resumeFile}`;
+      case 'system-info':
+        return t.systemInfo;
+      case 'arsenal':
+        return t.dockArsenal;
+      case 'mission-log':
+        return t.dockMissionLog;
+      case 'sound-engine':
+        return isXp ? 'Winamp' : t.dockSound;
+      default:
+        return SITE_CONFIG.brandName[lang];
+    }
+  };
+
+  // ================================================================
+  // MODE 1: MINIATURE WINDOWS XP DESKTOP (Matching Reference Layout)
+  // ================================================================
+  if (isXp) {
+    const xpDesktopIcons = [
+      { id: 'my-computer', label: t.myComputer, icon: <XPMyComputerIcon size={36} />, onClick: () => setOverlayWindow('my-computer') },
+      { id: 'about', label: t.aboutFile, icon: <XPNotepadIcon size={36} />, onClick: () => { setMiniAboutOpen(true); setOverlayWindow('about'); } },
+      { id: 'portfolio', label: t.portfolioFolder, icon: <XPFolderIcon size={36} />, onClick: () => { setMiniPortfolioOpen(true); setOverlayWindow('portfolio'); } },
+      { id: 'recycle-bin', label: t.recycleBin, icon: <XPRecycleBinIcon size={36} />, onClick: () => setOverlayWindow('recycle-bin') },
+      { id: 'winamp', label: t.winampApp, icon: <XPWinampIcon size={36} />, onClick: () => setOverlayWindow('sound-engine') },
+      { id: 'nda', label: t.ndaFile, icon: <XPZipArchiveIcon size={36} />, onClick: () => setOverlayWindow('nda') },
+      { id: 'contacts', label: t.contactsFile, icon: <XPContactsIcon size={36} />, onClick: () => { setMiniBriefOpen(true); setOverlayWindow('contacts'); } },
+      { id: 'upgrade', label: t.upgradeExe, icon: <XPUpgradeExeIcon size={36} />, highlight: true, onClick: onOpenUpgradeWizard },
+    ];
+
+    return (
+      <div
+        data-testid="mobile-os"
+        onClick={() => { if (startMenuOpen) setStartMenuOpen(false); }}
+        className="fixed inset-0 flex flex-col overflow-hidden xp-font bg-[#3a6ea5]"
+      >
+        {/* Full-bleed Bliss Wallpaper */}
+        <img
+          src={resolvedBg}
+          alt="Windows XP Bliss Desktop Wallpaper"
+          referrerPolicy="no-referrer"
+          onError={() => {
+            if (resolvedBg !== SITE_CONFIG.wallpapers.fallback) {
+              setResolvedBg(SITE_CONFIG.wallpapers.fallback);
+            }
+          }}
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+        />
+
+        {/* Slim Authentic XP Top Mobile Bar (28px) */}
+        <header className="relative z-20 h-7 px-2.5 xp-titlebar rounded-none flex items-center justify-between text-[11px] shrink-0">
+          <div className="flex items-center gap-1.5">
+            <span className="grid grid-cols-2 gap-[1px] w-3 h-3 -skew-x-6">
+              <span className="bg-[#f25022]" />
+              <span className="bg-[#7fba00]" />
+              <span className="bg-[#00a4ef]" />
+              <span className="bg-[#ffb900]" />
+            </span>
+            <span className="font-bold text-[10.5px]">Windows XP</span>
+          </div>
+
+          <span className="font-mono text-[11px] font-bold tabular-nums">{clockText}</span>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleLang}
+              aria-label="Switch language RU/EN"
+              className="font-mono text-[10.5px] font-bold text-white/95 hover:underline cursor-pointer"
+            >
+              {lang === 'ru' ? 'RU | EN' : 'EN | RU'}
+            </button>
+            <Volume2 className="w-3.5 h-3.5 text-white/90" />
+          </div>
+        </header>
+
+        {/* Scrollable Miniature Desktop Canvas */}
+        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2.5 pt-2 pb-16 space-y-2.5">
+          {/* Desktop Icons Row directly on Bliss Sky (transparent background, crisp white shadowed text) */}
+          <nav
+            aria-label={lang === 'ru' ? 'Значки рабочего стола' : 'Desktop Icons'}
+            className="grid grid-cols-4 gap-x-1 gap-y-2"
+          >
+            {xpDesktopIcons.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  item.onClick();
+                }}
+                className={`flex flex-col items-center gap-0.5 p-1 rounded-[3px] text-center cursor-pointer active:bg-[#316ac5]/55 ${
+                  item.highlight ? 'ring-1 ring-amber-300/75 bg-amber-400/15' : ''
+                }`}
+              >
+                <span className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]">{item.icon}</span>
+                <span className="text-[10px] font-medium text-white leading-[1.15] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] break-words w-full">
+                  {item.label.replace(/_/g, '_\u200B')}
+                </span>
+              </button>
+            ))}
+          </nav>
+
+          {/* Miniature XP Window 1: обо_мне.txt — Блокнот */}
+          {miniAboutOpen && (
+            <section aria-label={t.aboutFile} className="xp-window overflow-hidden">
+              <div className="xp-titlebar h-[24px] px-2 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOverlayWindow('about')}
+                  className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer"
+                >
+                  <XPNotepadIcon size={14} />
+                  <h2 className="text-[11px] font-bold truncate">
+                    {t.aboutFile} — {lang === 'ru' ? 'Блокнот' : 'Notepad'}
+                  </h2>
+                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setMiniAboutOpen(false)}
+                    aria-label={`Minimize ${t.aboutFile}`}
+                    className="xp-btn-control !w-[17px] !h-[17px]"
+                  >
+                    <Minus className="w-2.5 h-2.5 stroke-[2.8]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMiniAboutOpen(false)}
+                    aria-label={`Close ${t.aboutFile}`}
+                    className="xp-btn-control xp-btn-close !w-[17px] !h-[17px]"
+                  >
+                    <X className="w-2.5 h-2.5 stroke-[2.8]" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="px-2 py-0.5 bg-[#ece9d8] border-b border-[#aca899] text-[10px] text-zinc-700 flex items-center gap-2.5">
+                <span>{lang === 'ru' ? 'Файл' : 'File'}</span>
+                <span>{lang === 'ru' ? 'Правка' : 'Edit'}</span>
+                <span>{lang === 'ru' ? 'Формат' : 'Format'}</span>
+                <span>{lang === 'ru' ? 'Справка' : 'Help'}</span>
+              </div>
+
+              <div className="p-2.5 bg-white text-black space-y-1.5 text-[11px] leading-snug">
+                <div className="font-bold text-[12px] text-zinc-900">
+                  {SITE_CONFIG.shortName[lang]}
+                </div>
+                <div className="font-semibold text-zinc-800">
+                  {SITE_CONFIG.tagline[lang]}: AI-видео, Сайты, Автоматизация, AI-агенты
+                </div>
+                <p className="text-zinc-700 text-[11px]">
+                  {SITE_CONFIG.manifestoParagraphs[lang][0]}
+                </p>
+                <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] font-semibold text-zinc-800 border-t border-zinc-200 tabular-nums">
+                  <span>[ {SITE_CONFIG.stats[0].label[lang]}: {SITE_CONFIG.stats[0].value[lang]} ]</span>
+                  <span>[ {SITE_CONFIG.stats[1].label[lang]}: {SITE_CONFIG.stats[1].value[lang]} ]</span>
+                  <span>[ {SITE_CONFIG.stats[3].value[lang]} ]</span>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Miniature XP Window 2: C:\Портфолио_2027 */}
+          {miniPortfolioOpen && (
+            <section aria-label={t.portfolioFolder} className="xp-window overflow-hidden">
+              <div className="xp-titlebar h-[24px] px-2 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOverlayWindow('portfolio')}
+                  className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer"
+                >
+                  <XPFolderIcon size={14} />
+                  <h2 className="text-[11px] font-bold truncate">C:\{t.portfolioFolder}</h2>
+                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setMiniPortfolioOpen(false)}
+                    aria-label={`Minimize ${t.portfolioFolder}`}
+                    className="xp-btn-control !w-[17px] !h-[17px]"
+                  >
+                    <Minus className="w-2.5 h-2.5 stroke-[2.8]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMiniPortfolioOpen(false)}
+                    aria-label={`Close ${t.portfolioFolder}`}
+                    className="xp-btn-control xp-btn-close !w-[17px] !h-[17px]"
+                  >
+                    <X className="w-2.5 h-2.5 stroke-[2.8]" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Mini XP Explorer Address Bar */}
+              <div className="px-2 py-1 bg-[#ece9d8] border-b border-[#aca899] flex items-center gap-1.5 text-[10px]">
+                <span className="text-zinc-600">{lang === 'ru' ? 'Адрес:' : 'Address:'}</span>
+                <div className="flex-1 bg-white border border-[#7f9db9] px-1.5 py-0.5 font-mono text-[10px] truncate text-zinc-900">
+                  D:\RENDER_FARM\{t.portfolioFolder}
+                </div>
+              </div>
+
+              {/* 2-Column File Thumbnails Grid */}
+              <div className="p-2 bg-white grid grid-cols-2 gap-1.5">
+                {PORTFOLIO_CASES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleOpenCase(item)}
+                    className="text-left p-1.5 rounded-[2px] border border-[#e5e2d7] hover:border-[#316ac5] hover:bg-[#eef4ff] flex items-center gap-1.5 cursor-pointer min-w-0"
+                  >
+                    <div className="w-9 h-7 rounded-[2px] overflow-hidden border border-[#9fb3d1] bg-zinc-900 flex items-center justify-center shrink-0">
+                      {item.previewImage ? (
+                        <img
+                          src={item.previewImage}
+                          alt={item.title[lang]}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : item.fileType === 'archive' ? (
+                        <XPZipArchiveIcon size={20} />
+                      ) : item.fileType === 'audio' ? (
+                        <Music2 className="w-3.5 h-3.5 text-cyan-300" />
+                      ) : (
+                        <Film className="w-3.5 h-3.5 text-sky-300" />
+                      )}
+                    </div>
+                    <span className="text-[9px] font-semibold text-zinc-900 leading-tight tracking-tight min-w-0 break-words">
+                      {item.filename.split('_').map((part, idx, arr) => (
+                        <React.Fragment key={idx}>
+                          {part}
+                          {idx < arr.length - 1 && (
+                            <>
+                              _<wbr />
+                            </>
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Side-by-Side Bottom Row: Mini WINAMP Mobile + Mini Запуск миссии Telegram */}
+          <div className="grid grid-cols-2 gap-2 items-stretch">
+            <MiniWinampWidget onExpand={() => setOverlayWindow('sound-engine')} />
+
+            {miniBriefOpen ? (
+              <section
+                aria-label={t.missionTitle}
+                className="xp-window overflow-hidden flex flex-col justify-between"
+              >
+                <div className="xp-titlebar h-[22px] px-1.5 flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setOverlayWindow('contacts')}
+                    className="text-[10px] font-bold truncate cursor-pointer text-left"
+                  >
+                    {lang === 'ru' ? 'Запуск миссии — TG' : 'Mission Launch — TG'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMiniBriefOpen(false)}
+                    aria-label={t.close}
+                    className="xp-btn-control xp-btn-close !w-[15px] !h-[15px]"
+                  >
+                    <X className="w-2.5 h-2.5 stroke-[2.8]" />
+                  </button>
+                </div>
+
+                <div className="p-2 bg-[#ece9d8] text-black space-y-1.5 flex-1 flex flex-col justify-between">
+                  <div className="space-y-1">
+                    {quickModules.map((mod) => {
+                      const checked = briefModules.includes(mod.id);
+                      return (
+                        <label
+                          key={mod.id}
+                          className="flex items-center gap-1.5 text-[10px] font-medium text-zinc-900 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => onToggleBriefModule(mod.id)}
+                            className="accent-[#0054e3] w-3 h-3 shrink-0"
+                          />
+                          <span className="truncate">{mod.label[lang]}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <a
+                    href={quickTelegramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block w-full text-center py-1 px-1.5 rounded-[3px] bg-gradient-to-b from-[#fff3cf] to-[#edd08b] border border-[#8a6a1f] text-[9.5px] font-bold text-[#1f1605] shadow-sm no-underline"
+                  >
+                    {t.openTelegram}
+                  </a>
+                </div>
+              </section>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMiniBriefOpen(true);
+                  setOverlayWindow('contacts');
+                }}
+                className="xp-window p-2.5 text-left text-[11px] font-bold text-[#003c74] flex flex-col items-center justify-center gap-1 cursor-pointer"
+              >
+                <XPContactsIcon size={28} />
+                <span>{lang === 'ru' ? 'Открыть бриф' : 'Open Brief'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Classic Yellow XP Update Notification Balloon */}
+          {balloonOpen && (
+            <div className="ml-auto max-w-[265px] bg-[#ffffe1] border border-black rounded-[6px] shadow-lg p-2.5 text-black relative">
+              <div className="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenUpgradeWizard}
+                  className="text-left flex items-start gap-2 cursor-pointer"
+                >
+                  <XPInfoBalloonIcon size={22} className="shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-[11px] font-bold">{t.updateBalloonTitle}</div>
+                    <p className="text-[10px] text-zinc-800 leading-snug mt-0.5">
+                      {lang === 'ru'
+                        ? 'Доступна AI OS v2027. Нажмите «ОБНОВЛЕНИЕ_2027.exe»!'
+                        : 'AI OS v2027 is ready. Tap UPGRADE_2027.exe!'}
+                    </p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBalloonOpen(false)}
+                  aria-label={t.close}
+                  className="w-4 h-4 rounded-[2px] border border-zinc-400 bg-[#f4f2dc] flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* Full-Height Interactive XP Overlay Window when opening any icon or case */}
+        {overlayWindow && (
+          <div className="fixed inset-x-2 top-8 bottom-11 z-40 flex flex-col">
+            <section
+              aria-label={getOverlayTitle(overlayWindow)}
+              className="xp-window flex-1 min-h-0 flex flex-col overflow-hidden"
+            >
+              <div className="xp-titlebar h-[28px] px-2 flex items-center justify-between gap-2 shrink-0">
+                <h2 className="text-[12px] font-bold truncate">{getOverlayTitle(overlayWindow)}</h2>
+                <button
+                  type="button"
+                  onClick={() => setOverlayWindow(null)}
+                  aria-label={t.close}
+                  className="xp-btn-control xp-btn-close"
+                >
+                  <X className="w-3 h-3 stroke-[2.8]" />
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto bg-[#ece9d8] text-black">
+                {overlayWindow === 'my-computer' && (
+                  <MyComputerView
+                    lang={lang}
+                    onOpenWindow={(id) => setOverlayWindow(id)}
+                    onStartUpgrade={() => {
+                      setOverlayWindow(null);
+                      onOpenUpgradeWizard();
+                    }}
+                  />
+                )}
+                {overlayWindow === 'about' && (
+                  <AboutManifestoView
+                    lang={lang}
+                    theme="xp"
+                    onOpenPortfolio={() => setOverlayWindow('portfolio')}
+                    onOpenBrief={() => setOverlayWindow('contacts')}
+                  />
+                )}
+                {overlayWindow === 'portfolio' && (
+                  <PortfolioExplorerView
+                    lang={lang}
+                    theme="xp"
+                    onSelectCase={handleOpenCase}
+                  />
+                )}
+                {overlayWindow === 'case-viewer' && selectedCase && (
+                  <CaseDetailView
+                    caseItem={selectedCase}
+                    lang={lang}
+                    theme="xp"
+                    onOrderSimilar={handleOrderSimilar}
+                    onSelectCase={handleOpenCase}
+                  />
+                )}
+                {overlayWindow === 'nda' && <NdaVaultView lang={lang} theme="xp" />}
+                {overlayWindow === 'contacts' && (
+                  <MissionBriefView
+                    lang={lang}
+                    theme="xp"
+                    selectedModules={briefModules}
+                    onToggleModule={onToggleBriefModule}
+                    referenceCaseTitle={briefReferenceTitle}
+                    onClearReference={onClearBriefReference}
+                  />
+                )}
+                {overlayWindow === 'recycle-bin' && <RecycleBinView lang={lang} />}
+                {overlayWindow === 'resume-2001' && <ResumeEasterEggView lang={lang} />}
+                {overlayWindow === 'system-info' && (
+                  <SystemInfoView
+                    lang={lang}
+                    onClose={() => setOverlayWindow(null)}
+                    onStartUpgrade={() => {
+                      setOverlayWindow(null);
+                      onOpenUpgradeWizard();
+                    }}
+                  />
+                )}
+                {overlayWindow === 'sound-engine' && (
+                  <div className="bg-[#090b10] text-white min-h-full">
+                    <SoundEngineView lang={lang} />
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* Mobile XP Start Menu */}
+        {startMenuOpen && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fixed left-0 bottom-9 z-50 w-[265px] rounded-tr-[8px] overflow-hidden border-2 border-[#0054e3] shadow-2xl bg-white"
+          >
+            <div className="xp-titlebar px-3 py-2 flex items-center gap-2">
+              <div className="w-7 h-7 rounded bg-sky-500 border border-white flex items-center justify-center text-xs font-bold">
+                AI
+              </div>
+              <div className="text-[12px] font-bold truncate">{SITE_CONFIG.brandName[lang]}</div>
+            </div>
+            <div className="p-2 space-y-1 bg-white text-[12px] text-black">
+              {[
+                { label: t.myComputer, icon: <XPMyComputerIcon size={18} />, action: () => setOverlayWindow('my-computer') },
+                { label: t.aboutFile, icon: <XPNotepadIcon size={18} />, action: () => setOverlayWindow('about') },
+                { label: t.portfolioFolder, icon: <XPFolderIcon size={18} />, action: () => setOverlayWindow('portfolio') },
+                { label: t.winampApp, icon: <XPWinampIcon size={18} />, action: () => setOverlayWindow('sound-engine') },
+                { label: t.ndaFile, icon: <XPZipArchiveIcon size={18} />, action: () => setOverlayWindow('nda') },
+                { label: t.contactsFile, icon: <XPContactsIcon size={18} />, action: () => setOverlayWindow('contacts') },
+              ].map((entry) => (
+                <button
+                  key={entry.label}
+                  type="button"
+                  onClick={() => {
+                    setStartMenuOpen(false);
+                    entry.action();
+                  }}
+                  className="w-full px-2 py-1.5 rounded-[3px] text-left hover:bg-[#316ac5] hover:text-white flex items-center gap-2 cursor-pointer"
+                >
+                  {entry.icon}
+                  <span className="truncate font-medium">{entry.label}</span>
+                </button>
+              ))}
+              <div className="pt-1 border-t border-zinc-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStartMenuOpen(false);
+                    onOpenUpgradeWizard();
+                  }}
+                  className="w-full p-2 rounded-[4px] bg-gradient-to-r from-[#0054e3] to-[#1d8cf8] text-white text-[11px] font-bold flex items-center gap-2 cursor-pointer"
+                >
+                  <XPUpgradeExeIcon size={18} />
+                  <span>{t.upgradeStartMenu}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Authentic Windows XP Bottom Taskbar (36px) */}
+        <footer className="relative z-30 h-9 xp-taskbar flex items-center justify-between gap-1 shrink-0 select-none">
+          <div className="flex items-center gap-1 h-full min-w-0 flex-1 overflow-hidden">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setStartMenuOpen((v) => !v);
+              }}
+              aria-expanded={startMenuOpen}
+              className="xp-start-btn h-full px-3 flex items-center gap-1.5 text-white font-bold italic text-[12px] shrink-0 cursor-pointer"
+            >
+              <span className="grid grid-cols-2 gap-[1px] w-3 h-3 -skew-x-6">
+                <span className="bg-[#f25022]" />
+                <span className="bg-[#7fba00]" />
+                <span className="bg-[#00a4ef]" />
+                <span className="bg-[#ffb900]" />
+              </span>
+              <span>{t.start}</span>
+            </button>
+
+            <div className="flex items-center gap-1 overflow-x-auto min-w-0 px-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMiniAboutOpen(true);
+                  setOverlayWindow(null);
+                }}
+                className={`h-[24px] px-1.5 rounded-[3px] text-[10px] text-white flex items-center gap-1 shrink-0 cursor-pointer ${
+                  miniAboutOpen && !overlayWindow ? 'xp-task-btn-active font-bold' : 'xp-task-btn'
+                }`}
+              >
+                <XPNotepadIcon size={13} />
+                <span className="truncate max-w-[68px]">{t.aboutFile}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMiniPortfolioOpen(true);
+                  setOverlayWindow(null);
+                }}
+                className="h-[24px] px-1.5 rounded-[3px] text-[10px] text-white xp-task-btn flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                <XPFolderIcon size={13} />
+                <span className="truncate max-w-[74px]">{t.portfolioFolder}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Blue XP System Tray */}
+          <div className="xp-tray h-full px-2 flex items-center gap-1.5 text-white shrink-0">
+            <button
+              type="button"
+              onClick={onOpenUpgradeWizard}
+              aria-label={t.upgradeStartMenu}
+              className="px-1.5 py-0.5 rounded-[2px] bg-amber-400 text-black text-[9.5px] font-bold cursor-pointer whitespace-nowrap"
+            >
+              AI OS
+            </button>
+            <span className="font-mono text-[10px] tabular-nums">{clockText}</span>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  // ================================================================
+  // MODE 2: MINIATURE AI OS v2027 DESKTOP (Futuristic Mobile Desktop)
+  // ================================================================
+  const aiosMiniDock = [
+    { id: 'about' as WindowId, label: t.dockManifesto, icon: <BookOpen className="w-4 h-4 text-sky-400" /> },
+    { id: 'portfolio' as WindowId, label: t.dockModules, icon: <FolderKanban className="w-4 h-4 text-sky-400" /> },
+    { id: 'arsenal' as WindowId, label: t.dockArsenal, icon: <Cpu className="w-4 h-4 text-amber-300" /> },
+    { id: 'mission-log' as WindowId, label: t.dockMissionLog, icon: <History className="w-4 h-4 text-sky-400" /> },
+    { id: 'nda' as WindowId, label: t.dockNda, icon: <Lock className="w-4 h-4 text-rose-400" /> },
+    { id: 'sound-engine' as WindowId, label: t.dockSound, icon: <Music2 className="w-4 h-4 text-cyan-300" /> },
+    { id: 'contacts' as WindowId, label: t.dockDeploy, icon: <Send className="w-4 h-4 text-emerald-300" /> },
+  ];
+
+  return (
+    <div
+      data-testid="mobile-os"
+      className="fixed inset-0 flex flex-col overflow-hidden aios-desktop-bg aios-font text-zinc-100"
+    >
+      {/* Slim AI OS v2.7 Top Status Bar */}
+      <header className="relative z-20 h-9 px-3 bg-[#090b10]/90 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+        <span className="aios-display text-[11px] font-bold tracking-wider text-white truncate">
+          AI-OS v2.7 // TERMINATOR
+        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleLang}
+            aria-label="Switch language RU/EN"
+            className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 font-mono text-[10px] text-zinc-200 cursor-pointer"
+          >
+            {lang === 'ru' ? 'RU|EN' : 'EN|RU'}
+          </button>
+          <button
+            type="button"
+            onClick={onDowngradeToXp}
+            className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-300/35 text-amber-200 text-[10px] font-medium flex items-center gap-1 cursor-pointer"
+          >
+            <ArrowDownToLine className="w-3 h-3" />
+            <span>XP</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Scrollable Miniature AI OS Desktop with Stacked Glass Windows */}
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-16 space-y-3">
+        {/* Compact Glass Desktop Shortcut Strip */}
+        <div className="grid grid-cols-4 gap-1.5">
+          {aiosMiniDock.slice(0, 4).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setOverlayWindow(item.id)}
+              className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] flex flex-col items-center gap-1 text-center cursor-pointer"
+            >
+              {item.icon}
+              <span className="text-[9.5px] font-medium text-zinc-200 truncate w-full">
+                {item.label}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Mini Glass Window 1: MANIFESTO */}
+        <section aria-label={t.dockManifesto} className="aios-glass rounded-2xl overflow-hidden">
+          <div className="h-8 px-3 border-b border-white/[0.08] bg-white/[0.03] flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5 text-sky-400" />
+              {t.dockManifesto}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOverlayWindow('about')}
+              className="text-[10px] font-mono text-sky-400 cursor-pointer"
+            >
+              {lang === 'ru' ? 'Открыть' : 'Open'}
+            </button>
+          </div>
+          <div className="p-3.5 space-y-2">
+            <h2 className="aios-display text-sm font-bold text-white leading-snug">
+              {SITE_CONFIG.shortName[lang]} — {SITE_CONFIG.tagline[lang]}
+            </h2>
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              {SITE_CONFIG.manifestoParagraphs[lang][0]}
+            </p>
+            <div className="pt-1.5 border-t border-white/[0.08] flex flex-wrap gap-3 text-[11px] text-zinc-300 tabular-nums">
+              {SITE_CONFIG.stats.slice(0, 3).map((st) => (
+                <span key={st.label.en}>
+                  <span className="text-zinc-500">{st.label[lang]}:</span>{' '}
+                  <strong className="text-white">{st.value[lang]}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Mini Glass Window 2: MODULES */}
+        <section aria-label={t.dockModules} className="aios-glass rounded-2xl overflow-hidden">
+          <div className="h-8 px-3 border-b border-white/[0.08] bg-white/[0.03] flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5">
+              <FolderKanban className="w-3.5 h-3.5 text-sky-400" />
+              {t.dockModules} ({PORTFOLIO_CASES.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setOverlayWindow('portfolio')}
+              className="text-[10px] font-mono text-sky-400 cursor-pointer"
+            >
+              {lang === 'ru' ? 'Все кейсы' : 'All Cases'}
+            </button>
+          </div>
+          <div className="p-2.5 grid grid-cols-2 gap-2">
+            {PORTFOLIO_CASES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleOpenCase(item)}
+                className="text-left rounded-xl overflow-hidden border border-white/[0.08] bg-white/[0.03] hover:border-sky-400/40 cursor-pointer"
+              >
+                <div className={`h-16 relative bg-gradient-to-br ${item.gradient} flex items-center justify-center`}>
+                  {item.previewImage ? (
+                    <img
+                      src={item.previewImage}
+                      alt={item.title[lang]}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover opacity-85"
+                    />
+                  ) : item.fileType === 'audio' ? (
+                    <Music2 className="w-4 h-4 text-cyan-300" />
+                  ) : item.fileType === 'archive' ? (
+                    <Lock className="w-4 h-4 text-rose-400" />
+                  ) : item.fileType === 'exe' ? (
+                    <Terminal className="w-4 h-4 text-emerald-400" />
+                  ) : item.fileType === 'web' ? (
+                    <Code2 className="w-4 h-4 text-amber-300" />
+                  ) : (
+                    <FolderOpen className="w-4 h-4 text-sky-300" />
+                  )}
+                </div>
+                <div className="p-2">
+                  <div className="text-[10px] font-mono text-sky-300 truncate">{item.filename}</div>
+                  <div className="text-[11px] font-medium text-white line-clamp-1 mt-0.5">
+                    {item.title[lang]}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Mini Deploy Card */}
+        <section aria-label={t.dockDeploy} className="aios-glass rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-white">{t.missionTitle}</div>
+            <div className="text-[11px] text-zinc-400 truncate">Telegram: {SITE_CONFIG.telegramHandle}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOverlayWindow('contacts')}
+            className="px-3.5 py-2 rounded-lg bg-sky-400 text-slate-950 text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            {t.dockDeploy}
+          </button>
+        </section>
+      </main>
+
+      {/* AI OS Overlay Glass Window */}
+      {overlayWindow && (
+        <div className="fixed inset-x-2 top-11 bottom-14 z-40 flex flex-col">
+          <section
+            aria-label={getOverlayTitle(overlayWindow)}
+            className="aios-glass rounded-2xl flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            <div className="h-10 px-3.5 border-b border-white/[0.08] bg-white/[0.03] flex items-center justify-between shrink-0">
+              <h2 className="text-xs font-semibold text-white truncate">{getOverlayTitle(overlayWindow)}</h2>
+              <button
+                type="button"
+                onClick={() => setOverlayWindow(null)}
+                aria-label={t.close}
+                className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto aios-scroll">
+              {overlayWindow === 'about' && (
+                <AboutManifestoView
+                  lang={lang}
+                  theme="aios"
+                  onOpenPortfolio={() => setOverlayWindow('portfolio')}
+                  onOpenBrief={() => setOverlayWindow('contacts')}
+                />
+              )}
+              {overlayWindow === 'portfolio' && (
+                <PortfolioExplorerView lang={lang} theme="aios" onSelectCase={handleOpenCase} />
+              )}
+              {overlayWindow === 'case-viewer' && selectedCase && (
+                <CaseDetailView
+                  caseItem={selectedCase}
+                  lang={lang}
+                  theme="aios"
+                  onOrderSimilar={handleOrderSimilar}
+                  onSelectCase={handleOpenCase}
+                />
+              )}
+              {overlayWindow === 'arsenal' && <ArsenalView lang={lang} />}
+              {overlayWindow === 'mission-log' && <MissionLogView lang={lang} />}
+              {overlayWindow === 'nda' && <NdaVaultView lang={lang} theme="aios" />}
+              {overlayWindow === 'sound-engine' && <SoundEngineView lang={lang} />}
+              {overlayWindow === 'contacts' && (
+                <MissionBriefView
+                  lang={lang}
+                  theme="aios"
+                  selectedModules={briefModules}
+                  onToggleModule={onToggleBriefModule}
+                  referenceCaseTitle={briefReferenceTitle}
+                  onClearReference={onClearBriefReference}
+                />
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Slim Bottom Floating Glass Dock */}
+      <nav
+        aria-label="AI OS Mobile Dock"
+        className="relative z-30 h-12 px-2 bg-[#090b10]/90 backdrop-blur-xl border-t border-white/[0.08] flex items-center justify-around gap-1 shrink-0"
+      >
+        {[
+          { id: 'about' as WindowId, label: 'Info', icon: <BookOpen className="w-4 h-4" /> },
+          { id: 'portfolio' as WindowId, label: 'Cases', icon: <FolderKanban className="w-4 h-4" /> },
+          { id: 'arsenal' as WindowId, label: 'Stack', icon: <Cpu className="w-4 h-4" /> },
+          { id: 'sound-engine' as WindowId, label: 'Audio', icon: <Music2 className="w-4 h-4" /> },
+          { id: 'contacts' as WindowId, label: 'TG', icon: <Send className="w-4 h-4 text-sky-400" /> },
+        ].map((btn) => (
+          <button
+            key={btn.id}
+            type="button"
+            onClick={() => setOverlayWindow(btn.id)}
+            className="flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg text-zinc-300 hover:text-white cursor-pointer"
+          >
+            {btn.icon}
+            <span className="text-[9px] font-medium">{btn.label}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={onDowngradeToXp}
+          className="flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg text-amber-300 cursor-pointer"
+        >
+          <Disc className="w-4 h-4" />
+          <span className="text-[9px] font-medium">XP</span>
+        </button>
+      </nav>
+    </div>
+  );
+}

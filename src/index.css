@@ -1,0 +1,321 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-xp: Tahoma, 'Segoe UI', Verdana, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* =========================================
+   WINDOWS XP LUNA BLUE AUTHENTIC SYSTEM
+   ========================================= */
+.xp-font {
+  font-family: var(--font-xp);
+}
+
+.xp-window {
+  background: #ece9d8;
+  border: 3px solid #0054e3;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+.xp-window-inactive {
+  border-color: #7b96ce;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.xp-titlebar {
+  background: linear-gradient(
+    180deg,
+    #0997ff 0%,
+    #0053ee 8%,
+    #0050ee 40%,
+    #06f 88%,
+    #06f 93%,
+    #005bff 95%,
+    #003dd7 96%,
+    #003dd7 100%
+  );
+  color: #ffffff;
+  text-shadow: 1px 1px 1px #0f1089;
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+}
+
+.xp-titlebar-inactive {
+  background: linear-gradient(
+    180deg,
+    #9db9eb 0%,
+    #7b99d2 14%,
+    #7795cf 50%,
+    #7b99d2 90%,
+    #6a86bd 100%
+  );
+  color: #e2eaf8;
+  text-shadow: none;
+}
+
+.xp-btn-control {
+  width: 21px;
+  height: 21px;
+  border: 1px solid #ffffff;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(180deg, #4b91ff 0%, #1d5ed6 55%, #164ec2 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.xp-btn-control:hover {
+  filter: brightness(1.12);
+}
+
+.xp-btn-close {
+  background: linear-gradient(180deg, #f38873 0%, #d84326 52%, #be2811 100%);
+}
+
+.xp-taskbar {
+  background: linear-gradient(
+    180deg,
+    #3168d5 0%,
+    #4993e6 9%,
+    #2157d7 18%,
+    #2663e0 92%,
+    #1941a5 100%
+  );
+  border-top: 1px solid #5999f7;
+}
+
+.xp-start-btn {
+  background: linear-gradient(
+    180deg,
+    #52b848 0%,
+    #3f9e36 12%,
+    #358d2d 50%,
+    #2d7d25 88%,
+    #23661d 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    1px 0 3px rgba(0, 0, 0, 0.4);
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+
+.xp-start-btn:hover {
+  filter: brightness(1.07);
+}
+
+.xp-task-btn {
+  background: linear-gradient(180deg, #3c81f3 0%, #2764db 50%, #2057c8 100%);
+  border: 1px solid #163d93;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.xp-task-btn-active {
+  background: linear-gradient(180deg, #1b44a3 0%, #1f4db5 60%, #2a5cc7 100%);
+  border: 1px solid #0f2c70;
+  box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.xp-tray {
+  background: linear-gradient(180deg, #1691e6 0%, #1283dc 15%, #0f76d0 85%, #0b5fb4 100%);
+  border-left: 1px solid #114794;
+  box-shadow: inset 1px 0 0 rgba(120, 210, 255, 0.45);
+}
+
+.xp-button {
+  background: linear-gradient(180deg, #ffffff 0%, #ecebe5 86%, #d8d4c8 100%);
+  border: 1px solid #003c74;
+  border-radius: 3px;
+  color: #000000;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+.xp-button:hover {
+  border-color: #003c74;
+  box-shadow: inset 0 0 0 1px #f8c662;
+}
+
+.xp-button:active {
+  background: #e1dfd6;
+}
+
+.xp-button-primary {
+  background: linear-gradient(180deg, #f4f8ff 0%, #dce8fb 85%, #bfd4f5 100%);
+  border: 1px solid #003c74;
+  box-shadow: inset 0 0 0 1px #5c98ec;
+}
+
+.xp-explorer-sidebar {
+  background: linear-gradient(180deg, #7ba2e7 0%, #6375d6 100%);
+}
+
+.xp-explorer-card-header {
+  background: linear-gradient(90deg, #ffffff 0%, #c6d3f7 100%);
+  color: #215dc6;
+}
+
+.xp-progress-track {
+  background: #ffffff;
+  border: 1px solid #686868;
+  box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.xp-progress-chunk {
+  background: linear-gradient(180deg, #98f091 0%, #37c72c 45%, #24ab1b 100%);
+}
+
+/* Boot screen progress bar animation */
+@keyframes xpBootSlide {
+  0% {
+    transform: translateX(-48px);
+  }
+  100% {
+    transform: translateX(176px);
+  }
+}
+
+.xp-boot-bar {
+  animation: xpBootSlide 1.35s linear infinite;
+}
+
+/* =========================================
+   AI OS v2027 DESIGN SYSTEM
+   ========================================= */
+.aios-font {
+  font-family: var(--font-sans);
+}
+
+.aios-display {
+  font-family: var(--font-display);
+}
+
+.aios-mono {
+  font-family: var(--font-mono);
+}
+
+.aios-desktop-bg {
+  background-color: #090b10;
+  background-image:
+    radial-gradient(ellipse 75% 55% at 50% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 45% at 88% 92%, rgba(245, 158, 11, 0.06) 0%, transparent 60%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+}
+
+.aios-glass {
+  background: rgba(14, 17, 24, 0.84);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.aios-glass-inactive {
+  background: rgba(14, 17, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.aios-dock {
+  background: rgba(16, 20, 29, 0.78);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Glitch transition keyframes */
+@keyframes osGlitchFlash {
+  0% {
+    opacity: 0;
+    filter: hue-rotate(0deg) contrast(1);
+    transform: scale(1);
+  }
+  20% {
+    opacity: 1;
+    filter: hue-rotate(70deg) contrast(1.8);
+    transform: translateX(-6px) skewX(2deg);
+  }
+  45% {
+    opacity: 0.95;
+    filter: hue-rotate(-40deg) contrast(2.2);
+    transform: translateX(8px) skewX(-3deg);
+  }
+  70% {
+    opacity: 1;
+    filter: brightness(1.4) contrast(1.5);
+    transform: scale(1.01);
+  }
+  100% {
+    opacity: 0;
+    filter: none;
+    transform: scale(1);
+  }
+}
+
+.os-glitch-overlay {
+  animation: osGlitchFlash 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Keep Webamp cleanly layered above wallpaper and below modals/start menu */
+#webamp {
+  z-index: 45 !important;
+}
+
+/* Custom sleek scrollbars */
+.aios-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.aios-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.aios-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.aios-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-boot-bar,
+  .os-glitch-overlay {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AI-Terminator 2027 — Interactive OS Portfolio",
+  "description": "Interactive dual-OS portfolio for a Full-Stack AI Creator transitioning from Windows XP 2001 to futuristic AI OS v2027, complete with classic Winamp 2.9, draggable windows, portfolio cases, and Telegram brief configurator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
