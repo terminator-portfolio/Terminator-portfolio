@@ -20,7 +20,7 @@ import {
 import { PortfolioCase } from '../data/cases';
 import { Lang, OSMode, SITE_CONFIG, UI_TEXT } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
-import { buildBriefText, buildTelegramUrl, WindowId } from '../utils/osLogic';
+import { buildBriefText, buildDefaultNotepadText, buildTelegramUrl, WindowId } from '../utils/osLogic';
 import { SoundEngineView } from './SoundEngineView';
 import {
   AboutManifestoView,
@@ -218,8 +218,12 @@ export function MobileOS({
   // Modal/focused overlay window when tapping any icon or case
   const [overlayWindow, setOverlayWindow] = useState<WindowId | null>(null);
   const [portfolioSection, setPortfolioSection] = useState<'root' | 'video' | 'audio'>('root');
-  // Desktop mini windows open state on the miniature desktop (all closed on startup)
-  const [miniAboutOpen, setMiniAboutOpen] = useState(false);
+  // Desktop mini windows open state on the miniature desktop (Notepad open by default)
+  const [miniAboutOpen, setMiniAboutOpen] = useState(true);
+  const [miniNotepadText, setMiniNotepadText] = useState<Record<Lang, string>>(() => ({
+    ru: buildDefaultNotepadText('ru'),
+    en: buildDefaultNotepadText('en'),
+  }));
   const [miniPortfolioOpen, setMiniPortfolioOpen] = useState(false);
   const [miniBriefOpen, setMiniBriefOpen] = useState(false);
   const [balloonOpen, setBalloonOpen] = useState(true);
@@ -417,22 +421,17 @@ export function MobileOS({
                 <span>{lang === 'ru' ? 'Справка' : 'Help'}</span>
               </div>
 
-              <div className="p-2.5 bg-white text-black space-y-1.5 text-[11px] leading-snug">
-                <div className="font-bold text-[12px] text-zinc-900">
-                  {SITE_CONFIG.shortName[lang]}
-                </div>
-                <div className="font-semibold text-zinc-800">
-                  {SITE_CONFIG.tagline[lang]}: AI-видео, Сайты, Автоматизация, AI-агенты
-                </div>
-                <p className="text-zinc-700 text-[11px]">
-                  {SITE_CONFIG.manifestoParagraphs[lang][0]}
-                </p>
-                <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] font-semibold text-zinc-800 border-t border-zinc-200 tabular-nums">
-                  <span>[ {SITE_CONFIG.stats[0].label[lang]}: {SITE_CONFIG.stats[0].value[lang]} ]</span>
-                  <span>[ {SITE_CONFIG.stats[1].label[lang]}: {SITE_CONFIG.stats[1].value[lang]} ]</span>
-                  <span>[ {SITE_CONFIG.stats[3].value[lang]} ]</span>
-                </div>
-              </div>
+              <textarea
+                aria-label={lang === 'ru' ? 'Редактор обо_мне.txt' : 'about_me.txt Notepad editor'}
+                value={miniNotepadText[lang]}
+                spellCheck={false}
+                rows={9}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setMiniNotepadText((prev) => ({ ...prev, [lang]: val }));
+                }}
+                className="w-full block p-2.5 bg-white text-black caret-black font-mono text-[11px] leading-[1.45] resize-none outline-none border-0 selection:bg-[#316ac5] selection:text-white"
+              />
             </section>
           )}
 

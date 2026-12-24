@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildBriefText,
+  buildDefaultNotepadText,
   buildTelegramUrl,
   clampWindowPosition,
   closeWindowState,
+  computeLineCol,
   createInitialXpWindows,
   focusWindowState,
   generateWavBytes,
@@ -13,18 +15,20 @@ import {
   openWindowState,
   searchCommands,
 } from './osLogic';
+import { computeProgressPercent, computeTargetSeconds } from './kinescopeApi';
 import { PORTFOLIO_CASES, VIDEO_FOLDERS } from '../data/cases';
 import { SITE_CONFIG } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
 
-test('window manager starts with all windows closed and handles open, focus, minimize, close with monotonic z-index', () => {
+test('window manager starts with only Notepad (about) open and handles open, focus, minimize, close with monotonic z-index', () => {
   const initial = createInitialXpWindows();
+  assert.equal(initial.about.isOpen, true, 'Expected Notepad (about) to start open');
   for (const win of Object.values(initial)) {
+    if (win.id === 'about') continue;
     assert.equal(win.isOpen, false, `Expected ${win.id} to start closed`);
   }
 
-  const withAbout = openWindowState(initial, 'about');
-  const withPortfolio = openWindowState(withAbout, 'portfolio');
+  const withPortfolio = openWindowState(initial, 'portfolio');
   const opened = openWindowState(withPortfolio, 'my-computer');
   assert.equal(opened['my-computer'].isOpen, true);
   assert.equal(opened['my-computer'].isMinimized, false);
@@ -157,3 +161,31 @@ test('generateWavBytes creates a valid RIFF/WAVE PCM header and non-silent audio
   }
   assert.ok(nonZeroCount > 1000, 'Expected synthesized WAV to contain audible audio samples');
 });
+
+test('Notepad default text and line/column cursor calculation work accurately', () => {
+  const ruText = buildDefaultNotepadText('ru');
+  assert.match(ruText, /AI-ТЕРМИНАТОР/);
+  assert.match(ruText, /@denis_aiterminator/);
+
+  const posStart = computeLineCol('abc\ndef\nghi', 0);
+  assert.deepEqual(posStart, { line: 1, col: 1 });
+
+  const posMid = computeLineCol('abc\ndef\nghi', 6);
+  assert.deepEqual(posMid, { line: 2, col: 3 });
+
+  const posEnd = computeLineCol('abc\ndef\n', 8);
+  assert.deepEqual(posEnd, { line: 3, col: 1 });
+});
+
+test('Kinescope progress percentage and target seek seconds stay cleanly clamped', () => {
+  assert.equal(computeProgressPercent(15, 60), 25);
+  assert.equal(computeProgressPercent(-5, 60), 0);
+  assert.equal(computeProgressPercent(120, 60), 100);
+  assert.equal(computeProgressPercent(10, 0), 0);
+
+  assert.equal(computeTargetSeconds(50, 80), 40);
+  assert.equal(computeTargetSeconds(150, 80), 80);
+  assert.equal(computeTargetSeconds(-10, 80), 0);
+  assert.equal(computeTargetSeconds(50, 0), 0);
+});
+

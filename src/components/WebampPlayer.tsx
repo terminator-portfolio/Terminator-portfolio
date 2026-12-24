@@ -10,16 +10,63 @@ interface WebampPlayerProps {
   onUserMinimized: () => void;
 }
 
+interface WebampTrackInput {
+  url: string;
+  metaData?: { artist: string; title: string };
+  duration?: number;
+}
+
 interface WebampLike {
   renderWhenReady: (node: HTMLElement) => Promise<void>;
-  appendTracks: (tracks: Array<{ url: string; metaData?: { artist: string; title: string }; duration?: number }>) => void;
-  setTracksToPlay: (tracks: Array<{ url: string; metaData?: { artist: string; title: string }; duration?: number }>) => void;
+  appendTracks: (tracks: WebampTrackInput[]) => void;
+  setTracksToPlay: (tracks: WebampTrackInput[]) => void;
   onClose: (cb: () => void) => () => void;
   onMinimize: (cb: () => void) => () => void;
   close: () => void;
   reopen: () => void;
   pause: () => void;
   dispose: () => void;
+}
+
+type WebampCtorLike = {
+  new (options: { initialTracks: WebampTrackInput[]; zIndex: number }): WebampLike;
+  browserIsSupported?: () => boolean;
+};
+
+// Shared module promise so preloading and opening never trigger duplicate dynamic imports
+let webampModulePromise: Promise<WebampCtorLike | null> | null = null;
+
+function loadWebampConstructor(): Promise<WebampCtorLike | null> {
+  if (!webampModulePromise) {
+    webampModulePromise = import('webamp')
+      .then((mod) => {
+        const modAny = mod as unknown as {
+          default?: WebampCtorLike | { default?: WebampCtorLike };
+        };
+        const candidate =
+          typeof modAny.default === 'function'
+            ? modAny.default
+            : typeof modAny.default?.default === 'function'
+              ? modAny.default.default
+              : (window as unknown as { Webamp?: WebampCtorLike }).Webamp;
+        return typeof candidate === 'function' ? candidate : null;
+      })
+      .catch((err) => {
+        // Allow retry if network failed transiently (e.g. GitHub Pages edge hiccup)
+        webampModulePromise = null;
+        console.warn('Webamp module load retryable error:', err);
+        return null;
+      });
+  }
+  return webampModulePromise;
+}
+
+function resolveAbsoluteTrackUrl(rawUrl: string): string {
+  try {
+    return new URL(rawUrl, window.location.href).href;
+  } catch {
+    return rawUrl;
+  }
 }
 
 export function WebampPlayer({
@@ -31,81 +78,34 @@ export function WebampPlayer({
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const webampRef = useRef<WebampLike | null>(null);
-  const initializedRef = useRef(false);
+  const initPromiseRef = useRef<Promise<void> | null>(null);
+  const unsubRef = useRef<Array<() => void>>([]);
+  const visibleRef = useRef(visible);
+  const unmountedRef = useRef(false);
   const intentionalHideRef = useRef(false);
   const callbacksRef = useRef({ onUserClosed, onUserMinimized });
   const [ready, setReady] = useState(false);
 
+  visibleRef.current = visible;
   callbacksRef.current = { onUserClosed, onUserMinimized };
   const t = UI_TEXT[lang];
 
-  // Mount Webamp once when first shown, clean up on full component unmount
+  // Quietly warm up the ~900KB Webamp bundle in the background so opening Winamp
+  // on GitHub Pages / deployed CDNs feels instant instead of waiting for a cold fetch.
   useEffect(() => {
-    if (!visible || initializedRef.current) return;
-    const anchor = anchorRef.current;
-    if (!anchor) return;
+    const timer = window.setTimeout(() => {
+      void loadWebampConstructor();
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
-    initializedRef.current = true;
-    let cancelled = false;
-    let unsubClose: (() => void) | undefined;
-    let unsubMinimize: (() => void) | undefined;
-
-    (async () => {
-      try {
-        const mod = await import('webamp');
-        const WebampCtor = mod.default;
-        if (cancelled || !WebampCtor || !WebampCtor.browserIsSupported()) return;
-
-        const tracks = getResolvedDemoTracks();
-        const instance = new WebampCtor({
-          initialTracks: tracks.map((tr) => ({
-            metaData: {
-              artist: tr.artist,
-              title: tr.title,
-            },
-            url: tr.url,
-            duration: tr.duration,
-          })),
-          zIndex: 45,
-        }) as unknown as WebampLike;
-
-        unsubClose = instance.onClose(() => {
-          if (!intentionalHideRef.current) {
-            callbacksRef.current.onUserClosed();
-          }
-        });
-
-        unsubMinimize = instance.onMinimize(() => {
-          callbacksRef.current.onUserMinimized();
-        });
-
-        webampRef.current = instance;
-        await instance.renderWhenReady(anchor);
-        if (!cancelled) {
-          setReady(true);
-        }
-      } catch (err) {
-        console.warn('Webamp initialization notice:', err);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      unsubClose?.();
-      unsubMinimize?.();
-    };
-  }, [visible]);
-
-  // Sync visibility when switching to AI OS v2027 or closing/reopening Winamp
-  useEffect(() => {
-    const instance = webampRef.current;
-    if (!instance || !ready) return;
-
+  const syncDomVisibility = (instance: WebampLike, shouldShow: boolean) => {
     const webampEl = document.getElementById('webamp');
-    if (visible) {
+    if (shouldShow) {
       intentionalHideRef.current = false;
       if (webampEl) {
         webampEl.style.display = 'block';
+        webampEl.style.zIndex = '65';
       }
       try {
         instance.reopen();
@@ -124,11 +124,106 @@ export function WebampPlayer({
         webampEl.style.display = 'none';
       }
     }
+  };
+
+  // Mount Webamp once on first open; never brick on rapid double-clicks or toggles during async load.
+  useEffect(() => {
+    if (!visible) return;
+
+    if (webampRef.current) {
+      syncDomVisibility(webampRef.current, true);
+      return;
+    }
+
+    if (initPromiseRef.current) {
+      // Initialization is already in progress; once it resolves it will sync to visibleRef.current
+      return;
+    }
+
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+
+    initPromiseRef.current = (async () => {
+      try {
+        const WebampCtor = await loadWebampConstructor();
+        if (unmountedRef.current) return;
+        if (!WebampCtor) {
+          initPromiseRef.current = null;
+          return;
+        }
+        if (typeof WebampCtor.browserIsSupported === 'function' && !WebampCtor.browserIsSupported()) {
+          initPromiseRef.current = null;
+          return;
+        }
+
+        // Remove any orphaned #webamp DOM node before mounting cleanly
+        const existingEl = document.getElementById('webamp');
+        if (existingEl) {
+          existingEl.remove();
+        }
+
+        const tracks = getResolvedDemoTracks();
+        const instance = new WebampCtor({
+          initialTracks: tracks.map((tr) => ({
+            metaData: {
+              artist: tr.artist,
+              title: tr.title,
+            },
+            url: resolveAbsoluteTrackUrl(tr.url),
+            duration: tr.duration,
+          })),
+          zIndex: 65,
+        });
+
+        const unsubClose = instance.onClose(() => {
+          if (!intentionalHideRef.current) {
+            callbacksRef.current.onUserClosed();
+          }
+        });
+        const unsubMinimize = instance.onMinimize(() => {
+          callbacksRef.current.onUserMinimized();
+        });
+        unsubRef.current = [unsubClose, unsubMinimize];
+
+        await instance.renderWhenReady(anchor);
+
+        if (unmountedRef.current) {
+          unsubRef.current.forEach((fn) => fn());
+          unsubRef.current = [];
+          try {
+            instance.dispose();
+          } catch {
+            // Safe cleanup
+          }
+          return;
+        }
+
+        webampRef.current = instance;
+        setReady(true);
+
+        // Always sync to the latest requested visibility (handles toggles during load)
+        syncDomVisibility(instance, visibleRef.current);
+      } catch (err) {
+        console.warn('Webamp initialization error:', err);
+        initPromiseRef.current = null;
+      }
+    })();
+  }, [visible]);
+
+  // Sync visibility whenever `visible` changes after Webamp is mounted
+  useEffect(() => {
+    const instance = webampRef.current;
+    if (!instance || !ready) return;
+    syncDomVisibility(instance, visible);
   }, [visible, ready]);
 
   // Full cleanup only when entire App unmounts
   useEffect(() => {
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
+      unsubRef.current.forEach((fn) => fn());
+      unsubRef.current = [];
       const instance = webampRef.current;
       if (instance) {
         try {
@@ -139,6 +234,7 @@ export function WebampPlayer({
         }
         webampRef.current = null;
       }
+      initPromiseRef.current = null;
       const leftover = document.getElementById('webamp');
       if (leftover) {
         leftover.remove();
@@ -160,7 +256,7 @@ export function WebampPlayer({
 
   return (
     <>
-      {/* Positioning anchor for Webamp in the clean right desktop zone (no overlap with About/Portfolio) */}
+      {/* Positioning anchor for Webamp in the clean right desktop zone */}
       <div
         ref={anchorRef}
         data-testid="webamp-anchor"
@@ -169,7 +265,7 @@ export function WebampPlayer({
 
       {/* Compact XP utility button right below Webamp for one-click local MP3/WAV upload */}
       {visible && ready && (
-        <div className="fixed right-[22px] top-[396px] z-30 flex items-center gap-1.5">
+        <div className="fixed right-[22px] top-[396px] z-[66] flex items-center gap-1.5">
           <input
             ref={fileInputRef}
             type="file"

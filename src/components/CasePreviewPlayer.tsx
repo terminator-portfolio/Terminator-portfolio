@@ -19,6 +19,12 @@ import {
 } from 'lucide-react';
 import { ALL_VIDEO_FOLDER_CASES, PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
 import { Lang } from '../data/config';
+import {
+  computeProgressPercent,
+  computeTargetSeconds,
+  KinescopePlayer,
+  loadKinescopeIframeApi,
+} from '../utils/kinescopeApi';
 import { getKinescopeEmbedUrl } from '../utils/osLogic';
 
 interface CasePreviewPlayerProps {
@@ -100,10 +106,15 @@ function WmpWindowsFlag() {
 
 export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CasePreviewPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [progress, setProgress] = useState(18);
-  const [durationSec, setDurationSec] = useState(45);
-  const [volume, setVolume] = useState(75);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
+  const [volume, setVolume] = useState(80);
   const [muted, setMuted] = useState(false);
+  const [autoMutedNotice, setAutoMutedNotice] = useState(false);
+  const [kinescopeReady, setKinescopeReady] = useState(false);
+  const [kinescopeFallback, setKinescopeFallback] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showPlaylistPane, setShowPlaylistPane] = useState(true);
@@ -111,6 +122,19 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fullscreenContainerRef = useRef<HTMLDivElement | null>(null);
+  const inlineKinescopeHostRef = useRef<HTMLDivElement | null>(null);
+  const fsKinescopeHostRef = useRef<HTMLDivElement | null>(null);
+  const kinescopePlayerRef = useRef<KinescopePlayer | null>(null);
+
+  const isSeekingRef = useRef(false);
+  const durationRef = useRef(0);
+  const currentTimeRef = useRef(0);
+  const volumeRef = useRef(volume);
+  const mutedRef = useRef(muted);
+  const resumeStateRef = useRef<{ time: number; shouldPlay: boolean } | null>(null);
+
+  volumeRef.current = volume;
+  mutedRef.current = muted;
 
   const kinescopeEmbedUrl = getKinescopeEmbedUrl(caseItem.videoUrl);
   const hasRealVideo = Boolean(
@@ -121,18 +145,285 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   useEffect(() => {
     setImageError(false);
     setIsPlaying(false);
-    setProgress(hasRealVideo ? 0 : 18);
-    setDurationSec(45);
-  }, [caseItem.id, hasRealVideo]);
+    setIsBuffering(Boolean(kinescopeEmbedUrl));
+    setProgress(kinescopeEmbedUrl || hasRealVideo ? 0 : 18);
+    setCurrentTimeSec(0);
+    setDurationSec(kinescopeEmbedUrl || hasRealVideo ? 0 : 45);
+    durationRef.current = kinescopeEmbedUrl || hasRealVideo ? 0 : 45;
+    currentTimeRef.current = 0;
+    resumeStateRef.current = null;
+    setKinescopeReady(false);
+    setKinescopeFallback(false);
+    setAutoMutedNotice(false);
+  }, [caseItem.id, hasRealVideo, kinescopeEmbedUrl]);
 
-  // Demo timer playback when no external MP4 videoUrl is set yet
+  // Mount & synchronize official Kinescope Iframe Player API with Windows Media Player 9 controls
   useEffect(() => {
-    if (hasRealVideo || !isPlaying) return;
+    if (!kinescopeEmbedUrl) return;
+
+    const host = isFullscreen ? fsKinescopeHostRef.current : inlineKinescopeHostRef.current;
+    if (!host) return;
+
+    let disposed = false;
+    let localPlayer: KinescopePlayer | null = null;
+    let pollTimer: number | null = null;
+
+    setKinescopeReady(false);
+    setKinescopeFallback(false);
+    setIsBuffering(true);
+
+    // Imperative mount child so Kinescope replacing the node with <iframe> never breaks React
+    host.innerHTML = '';
+    const mountEl = document.createElement('div');
+    mountEl.style.width = '100%';
+    mountEl.style.height = '100%';
+    host.appendChild(mountEl);
+
+    const pendingResume = resumeStateRef.current;
+
+    (async () => {
+      try {
+        const factory = await loadKinescopeIframeApi();
+        if (disposed) return;
+
+        const player = await factory.create(mountEl, {
+          url: kinescopeEmbedUrl,
+          size: { width: '100%', height: '100%' },
+          behavior: {
+            autoPlay: true,
+            playsInline: true,
+          },
+          ui: {
+            controls: false,
+            mainPlayButton: false,
+          },
+        });
+
+        if (disposed) {
+          player.destroy().catch(() => {});
+          return;
+        }
+
+        localPlayer = player;
+        kinescopePlayerRef.current = player;
+
+        const Ev = player.Events;
+
+        const updateTime = (t: number, dOverride?: number) => {
+          if (disposed || !Number.isFinite(t)) return;
+          const dur =
+            dOverride && Number.isFinite(dOverride) && dOverride > 0
+              ? dOverride
+              : durationRef.current;
+          currentTimeRef.current = t;
+          if (!isSeekingRef.current) {
+            setCurrentTimeSec(t);
+            if (dur > 0) {
+              setProgress(computeProgressPercent(t, dur));
+            }
+          }
+        };
+
+        const updateDuration = (d: number) => {
+          if (disposed || !Number.isFinite(d) || d <= 0) return;
+          durationRef.current = d;
+          setDurationSec(d);
+          if (!isSeekingRef.current) {
+            setProgress(computeProgressPercent(currentTimeRef.current, d));
+          }
+        };
+
+        player.on(Ev.DurationChange, (ev) => {
+          const d = ev?.data?.duration;
+          if (typeof d === 'number') updateDuration(d);
+        });
+
+        player.on(Ev.TimeUpdate, (ev) => {
+          const t = ev?.data?.currentTime;
+          if (typeof t === 'number') {
+            updateTime(t);
+          }
+        });
+
+        player.on(Ev.Play, () => {
+          if (!disposed) {
+            setIsPlaying(true);
+            setIsBuffering(false);
+          }
+        });
+
+        player.on(Ev.Playing, () => {
+          if (!disposed) {
+            setIsPlaying(true);
+            setIsBuffering(false);
+          }
+        });
+
+        player.on(Ev.Waiting, () => {
+          if (!disposed) setIsBuffering(true);
+        });
+
+        player.on(Ev.Pause, () => {
+          if (!disposed) {
+            setIsPlaying(false);
+            setIsBuffering(false);
+          }
+        });
+
+        player.on(Ev.Ended, () => {
+          if (!disposed) {
+            setIsPlaying(false);
+            setIsBuffering(false);
+            if (durationRef.current > 0) {
+              currentTimeRef.current = durationRef.current;
+              setCurrentTimeSec(durationRef.current);
+              setProgress(100);
+            }
+          }
+        });
+
+        player.on(Ev.VolumeChange, (ev) => {
+          if (disposed) return;
+          if (typeof ev?.data?.volume === 'number' && Number.isFinite(ev.data.volume)) {
+            setVolume(Math.round(Math.max(0, Math.min(1, ev.data.volume)) * 100));
+          }
+          if (typeof ev?.data?.muted === 'boolean') {
+            setMuted(ev.data.muted);
+            if (!ev.data.muted) setAutoMutedNotice(false);
+          }
+        });
+
+        const initializePlayback = async () => {
+          if (disposed) return;
+          setKinescopeReady(true);
+
+          try {
+            const d = await player.getDuration();
+            if (typeof d === 'number' && d > 0) updateDuration(d);
+          } catch {
+            // Duration may arrive via DurationChange
+          }
+
+          try {
+            await player.setVolume(Math.max(0, Math.min(1, volumeRef.current / 100)));
+            if (mutedRef.current) {
+              await player.mute();
+            } else {
+              await player.unmute();
+            }
+          } catch {
+            // Ignore initial volume sync errors
+          }
+
+          if (pendingResume && pendingResume.time > 0.4) {
+            try {
+              await player.seekTo(pendingResume.time);
+              updateTime(pendingResume.time);
+            } catch {
+              // Ignore seek restore error
+            }
+          }
+
+          const shouldAutoPlay = pendingResume ? pendingResume.shouldPlay : true;
+          resumeStateRef.current = null;
+
+          if (shouldAutoPlay) {
+            try {
+              await player.play();
+              if (!disposed) {
+                setIsPlaying(true);
+                setIsBuffering(false);
+              }
+            } catch {
+              // If browser blocked unmuted autoplay, gracefully fall back to muted autoplay
+              // so playback still starts immediately inside Windows Media Player
+              try {
+                await player.mute();
+                if (!disposed) {
+                  setMuted(true);
+                  setAutoMutedNotice(true);
+                }
+                await player.play();
+                if (!disposed) {
+                  setIsPlaying(true);
+                  setIsBuffering(false);
+                }
+              } catch {
+                if (!disposed) {
+                  setIsPlaying(false);
+                  setIsBuffering(false);
+                }
+              }
+            }
+          } else if (!disposed) {
+            setIsPlaying(false);
+            setIsBuffering(false);
+          }
+        };
+
+        player.on(Ev.Ready, () => {
+          void initializePlayback();
+        });
+
+        // Also kick off initialization immediately in case Ready already fired during create()
+        void initializePlayback();
+
+        // Smooth lightweight fallback poller (in case Kinescope throttles TimeUpdate events)
+        pollTimer = window.setInterval(async () => {
+          if (disposed || isSeekingRef.current) return;
+          try {
+            const [t, d] = await Promise.all([
+              player.getCurrentTime(),
+              durationRef.current > 0 ? Promise.resolve(durationRef.current) : player.getDuration(),
+            ]);
+            if (typeof d === 'number' && d > 0 && durationRef.current <= 0) {
+              updateDuration(d);
+            }
+            if (typeof t === 'number' && Number.isFinite(t)) {
+              updateTime(t, d);
+            }
+          } catch {
+            // Ignore transient IPC timeouts while buffering
+          }
+        }, 400);
+      } catch (err) {
+        console.warn('Kinescope Iframe API fallback:', err);
+        if (!disposed) {
+          setKinescopeFallback(true);
+          setIsBuffering(false);
+        }
+      }
+    })();
+
+    return () => {
+      disposed = true;
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+      }
+      if (kinescopePlayerRef.current === localPlayer) {
+        kinescopePlayerRef.current = null;
+      }
+      if (localPlayer) {
+        localPlayer.destroy().catch(() => {});
+      }
+      if (host) {
+        host.innerHTML = '';
+      }
+    };
+  }, [kinescopeEmbedUrl, caseItem.id, isFullscreen]);
+
+  // Demo timer playback when neither Kinescope nor MP4 videoUrl is set
+  useEffect(() => {
+    if (kinescopeEmbedUrl || hasRealVideo || !isPlaying) return;
     const id = window.setInterval(() => {
-      setProgress((prev) => (prev >= 100 ? 0 : prev + 1.2));
+      setProgress((prev) => {
+        const next = prev >= 100 ? 0 : prev + 1.2;
+        setCurrentTimeSec((next / 100) * (durationRef.current || 45));
+        return next;
+      });
     }, 150);
     return () => window.clearInterval(id);
-  }, [hasRealVideo, isPlaying]);
+  }, [kinescopeEmbedUrl, hasRealVideo, isPlaying]);
 
   // Sync HTML5 video element volume & mute state
   useEffect(() => {
@@ -158,7 +449,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFullscreen]);
 
-  // Escape key & native fullscreenchange listener
+  // Escape key & Spacebar shortcut in fullscreen
   useEffect(() => {
     if (!isFullscreen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -169,21 +460,31 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
         togglePlay();
       }
     };
-    const handleNativeFsChange = () => {
-      if (!document.fullscreenElement && fullscreenContainerRef.current) {
-        // Keep portal open if user never entered native fullscreen, or close if native exited
-      }
-    };
     window.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('fullscreenchange', handleNativeFsChange);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('fullscreenchange', handleNativeFsChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFullscreen, isPlaying, hasRealVideo]);
+  }, [isFullscreen, isPlaying, hasRealVideo, kinescopeEmbedUrl]);
 
   const togglePlay = () => {
+    if (kinescopeEmbedUrl && kinescopePlayerRef.current) {
+      const kp = kinescopePlayerRef.current;
+      if (isPlaying) {
+        setIsPlaying(false);
+        kp.pause().catch(() => {});
+      } else {
+        setIsPlaying(true);
+        if (autoMutedNotice && mutedRef.current) {
+          kp.unmute().catch(() => {});
+          setMuted(false);
+          setAutoMutedNotice(false);
+        }
+        kp.play().catch(() => setIsPlaying(false));
+      }
+      return;
+    }
+
     if (hasRealVideo && videoRef.current) {
       if (isPlaying) {
         videoRef.current.pause();
@@ -200,19 +501,82 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   };
 
   const handleStop = () => {
-    if (hasRealVideo && videoRef.current) {
+    if (kinescopeEmbedUrl && kinescopePlayerRef.current) {
+      const kp = kinescopePlayerRef.current;
+      kp.pause().catch(() => {});
+      kp.seekTo(0).catch(() => {});
+    } else if (hasRealVideo && videoRef.current) {
       videoRef.current.pause();
       videoRef.current.currentTime = 0;
     }
+    currentTimeRef.current = 0;
     setIsPlaying(false);
+    setCurrentTimeSec(0);
     setProgress(0);
   };
 
   const handleSeek = (nextPct: number) => {
     const clamped = Math.max(0, Math.min(100, nextPct));
+    const dur = durationRef.current > 0 ? durationRef.current : durationSec;
+    const targetSec = computeTargetSeconds(clamped, dur);
+
     setProgress(clamped);
-    if (hasRealVideo && videoRef.current && Number.isFinite(videoRef.current.duration) && videoRef.current.duration > 0) {
+    setCurrentTimeSec(targetSec);
+    currentTimeRef.current = targetSec;
+
+    if (kinescopeEmbedUrl && kinescopePlayerRef.current && dur > 0) {
+      kinescopePlayerRef.current.seekTo(targetSec).catch(() => {});
+    } else if (
+      hasRealVideo &&
+      videoRef.current &&
+      Number.isFinite(videoRef.current.duration) &&
+      videoRef.current.duration > 0
+    ) {
       videoRef.current.currentTime = (clamped / 100) * videoRef.current.duration;
+    }
+  };
+
+  const handleStepTime = (deltaSec: number) => {
+    const dur = durationRef.current > 0 ? durationRef.current : durationSec;
+    if (dur > 0) {
+      const nextSec = Math.max(0, Math.min(dur, currentTimeRef.current + deltaSec));
+      handleSeek(computeProgressPercent(nextSec, dur));
+    } else {
+      handleSeek(progress + (deltaSec > 0 ? 10 : -10));
+    }
+  };
+
+  const handleToggleMute = () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    if (!nextMuted) setAutoMutedNotice(false);
+
+    if (kinescopeEmbedUrl && kinescopePlayerRef.current) {
+      if (nextMuted) {
+        kinescopePlayerRef.current.mute().catch(() => {});
+      } else {
+        kinescopePlayerRef.current.unmute().catch(() => {});
+        kinescopePlayerRef.current
+          .setVolume(Math.max(0.1, Math.min(1, volumeRef.current / 100)))
+          .catch(() => {});
+      }
+    }
+  };
+
+  const handleVolumeChange = (nextVol: number) => {
+    const clamped = Math.max(0, Math.min(100, nextVol));
+    setVolume(clamped);
+    const shouldMute = clamped === 0;
+    setMuted(shouldMute);
+    if (!shouldMute) setAutoMutedNotice(false);
+
+    if (kinescopeEmbedUrl && kinescopePlayerRef.current) {
+      kinescopePlayerRef.current.setVolume(clamped / 100).catch(() => {});
+      if (shouldMute) {
+        kinescopePlayerRef.current.mute().catch(() => {});
+      } else {
+        kinescopePlayerRef.current.unmute().catch(() => {});
+      }
     }
   };
 
@@ -234,6 +598,10 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   };
 
   const enterFullscreen = () => {
+    resumeStateRef.current = {
+      time: currentTimeRef.current,
+      shouldPlay: isPlaying,
+    };
     setIsFullscreen(true);
     window.requestAnimationFrame(() => {
       try {
@@ -250,6 +618,10 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   };
 
   const exitFullscreen = () => {
+    resumeStateRef.current = {
+      time: currentTimeRef.current,
+      shouldPlay: isPlaying,
+    };
     try {
       if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
         document.exitFullscreen().catch(() => {});
@@ -260,28 +632,97 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     setIsFullscreen(false);
   };
 
-  const currentSec = Math.floor((progress / 100) * durationSec);
+  const displayCurrentSec = Math.floor(currentTimeSec);
+  const displayDurationSec = Math.floor(durationSec);
   const formatTime = (s: number) => {
-    const mins = Math.floor(s / 60);
-    const secs = Math.floor(s % 60);
+    const safe = Math.max(0, Number.isFinite(s) ? Math.floor(s) : 0);
+    const mins = Math.floor(safe / 60);
+    const secs = safe % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
   const renderVideoSurface = (inFullscreen: boolean) => {
     if (kinescopeEmbedUrl) {
+      if (kinescopeFallback) {
+        return (
+          <div
+            className={`relative w-full overflow-hidden bg-black ${
+              inFullscreen ? 'flex-1 min-h-0 flex items-center justify-center' : 'aspect-video'
+            }`}
+          >
+            <iframe
+              key={`${caseItem.id}-${inFullscreen ? 'fs' : 'inline'}-fallback`}
+              src={`${kinescopeEmbedUrl}?autoplay=1`}
+              title={caseItem.title[lang]}
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;"
+              className="w-full h-full border-0 bg-black"
+            />
+          </div>
+        );
+      }
+
       return (
         <div
-          className={`relative w-full overflow-hidden bg-black ${
+          data-testid={inFullscreen ? 'wmp-kinescope-fs-surface' : 'wmp-kinescope-surface'}
+          className={`relative w-full overflow-hidden bg-black select-none ${
             inFullscreen ? 'flex-1 min-h-0 flex items-center justify-center' : 'aspect-video'
           }`}
         >
-          <iframe
-            key={`${caseItem.id}-${inFullscreen ? 'fs' : 'inline'}`}
-            src={kinescopeEmbedUrl}
-            title={caseItem.title[lang]}
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;"
-            className="w-full h-full border-0 bg-black"
+          {/* Official Kinescope Iframe Player API mount target (ui.controls=false for full WMP9 immersion) */}
+          <div
+            ref={inFullscreen ? fsKinescopeHostRef : inlineKinescopeHostRef}
+            className="w-full h-full bg-black"
           />
+
+          {/* Transparent click-capture surface so clicking video toggles WMP9 Play/Pause & double-click toggles Fullscreen */}
+          <div
+            onClick={togglePlay}
+            onDoubleClick={inFullscreen ? exitFullscreen : enterFullscreen}
+            role="presentation"
+            className="absolute inset-0 z-10 cursor-pointer"
+          />
+
+          {/* Subtle WMP9 center play badge when paused (or buffering indicator with poster while connecting) */}
+          {isBuffering && !isPlaying && (
+            <div className="pointer-events-none absolute inset-0 z-20 bg-black/45 flex flex-col items-center justify-center gap-2 text-white overflow-hidden">
+              {caseItem.previewImage && !imageError && (
+                <img
+                  src={caseItem.previewImage}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover opacity-40"
+                />
+              )}
+              <div className="relative z-10 w-8 h-8 rounded-full border-2 border-white/30 border-t-[#5ef05e] animate-spin" />
+              <span className="relative z-10 text-[11px] font-mono tracking-wide text-zinc-100 bg-black/70 px-2 py-0.5 rounded">
+                {lang === 'ru' ? 'Буферизация...' : 'Buffering...'}
+              </span>
+            </div>
+          )}
+
+          {!isPlaying && !isBuffering && kinescopeReady && (
+            <div className="pointer-events-none absolute inset-0 z-20 bg-black/25 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-full bg-black/65 border border-white/45 text-white flex items-center justify-center shadow-lg">
+                <Play className="w-5 h-5 ml-0.5 fill-white" />
+              </div>
+            </div>
+          )}
+
+          {/* One-click unmute chip if browser autoplay policy required starting muted */}
+          {autoMutedNotice && muted && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleToggleMute();
+              }}
+              className="absolute top-2.5 right-2.5 z-30 px-2.5 py-1 rounded bg-black/75 hover:bg-black/90 border border-white/25 text-[11px] font-semibold text-white flex items-center gap-1.5 shadow cursor-pointer"
+            >
+              <VolumeX className="w-3.5 h-3.5 text-[#5ef05e]" />
+              <span>{lang === 'ru' ? 'Включить звук' : 'Unmute'}</span>
+            </button>
+          )}
         </div>
       );
     }
@@ -299,111 +740,118 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
             ref={videoRef}
             src={caseItem.videoUrl}
             playsInline
-          onLoadedMetadata={(e) => {
-            const d = e.currentTarget.duration;
-            if (Number.isFinite(d) && d > 0) setDurationSec(d);
-          }}
-          onTimeUpdate={(e) => {
-            const v = e.currentTarget;
-            if (Number.isFinite(v.duration) && v.duration > 0) {
-              setProgress((v.currentTime / v.duration) * 100);
-            }
-          }}
-          onEnded={() => setIsPlaying(false)}
-          className={inFullscreen ? 'max-w-full max-h-full object-contain' : 'w-full h-full object-contain bg-black'}
-        />
-      ) : (
-        <div
-          className={`relative overflow-hidden bg-gradient-to-br ${caseItem.gradient} ${
-            inFullscreen ? 'w-full h-full max-w-[1280px] max-h-[82vh] aspect-video shadow-2xl' : 'w-full h-full'
-          }`}
-        >
-          {caseItem.visualType === 'image' && caseItem.previewImage && !imageError ? (
-            <img
-              src={caseItem.previewImage}
-              alt={caseItem.title[lang]}
-              referrerPolicy="no-referrer"
-              onError={() => setImageError(true)}
-              className={`w-full h-full object-cover transition-transform duration-700 ${
-                isPlaying ? 'scale-105' : 'scale-100'
-              }`}
-            />
-          ) : caseItem.visualType === 'content-factory' ? (
-            <div className="w-full h-full flex items-center justify-center gap-4 px-8 py-6 bg-[#07111d]">
-              {[
-                { label: 'REEL #01', views: '1.4M', h: 'h-32' },
-                { label: 'SHORT #02', views: '2.8M', h: 'h-40' },
-                { label: 'REEL #03', views: '940K', h: 'h-32' },
-              ].map((reel, idx) => (
-                <div
-                  key={reel.label}
-                  className={`w-24 ${reel.h} rounded-lg border border-sky-400/30 bg-gradient-to-b from-sky-500/20 via-slate-900 to-slate-950 p-2.5 flex flex-col justify-between transition-transform duration-300 ${
-                    isPlaying && idx === 1 ? '-translate-y-1.5 border-sky-300/60' : ''
-                  }`}
-                >
-                  <span className="text-[10px] font-mono text-sky-300">{reel.label}</span>
-                  <div className="space-y-1">
-                    <div className="h-1.5 w-full rounded bg-sky-400/30 overflow-hidden">
-                      <div
-                        className="h-full bg-sky-300 transition-all duration-200"
-                        style={{ width: `${(progress + idx * 25) % 100}%` }}
-                      />
+            onLoadedMetadata={(e) => {
+              const d = e.currentTarget.duration;
+              if (Number.isFinite(d) && d > 0) {
+                durationRef.current = d;
+                setDurationSec(d);
+              }
+            }}
+            onTimeUpdate={(e) => {
+              const v = e.currentTarget;
+              if (Number.isFinite(v.duration) && v.duration > 0) {
+                currentTimeRef.current = v.currentTime;
+                setCurrentTimeSec(v.currentTime);
+                setProgress(computeProgressPercent(v.currentTime, v.duration));
+              }
+            }}
+            onEnded={() => setIsPlaying(false)}
+            className={inFullscreen ? 'max-w-full max-h-full object-contain' : 'w-full h-full object-contain bg-black'}
+          />
+        ) : (
+          <div
+            className={`relative overflow-hidden bg-gradient-to-br ${caseItem.gradient} ${
+              inFullscreen ? 'w-full h-full max-w-[1280px] max-h-[82vh] aspect-video shadow-2xl' : 'w-full h-full'
+            }`}
+          >
+            {caseItem.visualType === 'image' && caseItem.previewImage && !imageError ? (
+              <img
+                src={caseItem.previewImage}
+                alt={caseItem.title[lang]}
+                referrerPolicy="no-referrer"
+                onError={() => setImageError(true)}
+                className={`w-full h-full object-cover transition-transform duration-700 ${
+                  isPlaying ? 'scale-105' : 'scale-100'
+                }`}
+              />
+            ) : caseItem.visualType === 'content-factory' ? (
+              <div className="w-full h-full flex items-center justify-center gap-4 px-8 py-6 bg-[#07111d]">
+                {[
+                  { label: 'REEL #01', views: '1.4M', h: 'h-32' },
+                  { label: 'SHORT #02', views: '2.8M', h: 'h-40' },
+                  { label: 'REEL #03', views: '940K', h: 'h-32' },
+                ].map((reel, idx) => (
+                  <div
+                    key={reel.label}
+                    className={`w-24 ${reel.h} rounded-lg border border-sky-400/30 bg-gradient-to-b from-sky-500/20 via-slate-900 to-slate-950 p-2.5 flex flex-col justify-between transition-transform duration-300 ${
+                      isPlaying && idx === 1 ? '-translate-y-1.5 border-sky-300/60' : ''
+                    }`}
+                  >
+                    <span className="text-[10px] font-mono text-sky-300">{reel.label}</span>
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-full rounded bg-sky-400/30 overflow-hidden">
+                        <div
+                          className="h-full bg-sky-300 transition-all duration-200"
+                          style={{ width: `${(progress + idx * 25) % 100}%` }}
+                        />
+                      </div>
+                      <span className="block text-[10px] font-mono text-zinc-300 tabular-nums">
+                        {reel.views}
+                      </span>
                     </div>
-                    <span className="block text-[10px] font-mono text-zinc-300 tabular-nums">
-                      {reel.views}
-                    </span>
                   </div>
+                ))}
+              </div>
+            ) : caseItem.visualType === 'audio-studio' ? (
+              <div className="w-full h-full flex flex-col items-center justify-center px-8 bg-[#061319]">
+                <div className="flex items-end justify-center gap-1.5 h-28 w-full max-w-md">
+                  {Array.from({ length: 24 }).map((_, idx) => {
+                    const base = Math.sin(idx * 0.55 + (isPlaying ? progress * 0.28 : 0.8)) * 0.5 + 0.5;
+                    const heightPct = Math.max(14, Math.round(base * 95));
+                    return (
+                      <div
+                        key={idx}
+                        className="flex-1 rounded-t-sm bg-gradient-to-t from-cyan-500 to-amber-300/90 transition-all duration-150"
+                        style={{ height: `${heightPct}%` }}
+                      />
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
-          ) : caseItem.visualType === 'audio-studio' ? (
-            <div className="w-full h-full flex flex-col items-center justify-center px-8 bg-[#061319]">
-              <div className="flex items-end justify-center gap-1.5 h-28 w-full max-w-md">
-                {Array.from({ length: 24 }).map((_, idx) => {
-                  const base = Math.sin(idx * 0.55 + (isPlaying ? progress * 0.28 : 0.8)) * 0.5 + 0.5;
-                  const heightPct = Math.max(14, Math.round(base * 95));
-                  return (
-                    <div
-                      key={idx}
-                      className="flex-1 rounded-t-sm bg-gradient-to-t from-cyan-500 to-amber-300/90 transition-all duration-150"
-                      style={{ height: `${heightPct}%` }}
-                    />
-                  );
-                })}
+                <p className="mt-4 text-xs font-mono text-cyan-200/80 tracking-wider">
+                  48 kHz · 24-BIT MASTER · AI BRAND AUDIO
+                </p>
               </div>
-              <p className="mt-4 text-xs font-mono text-cyan-200/80 tracking-wider">
-                48 kHz · 24-BIT MASTER · AI BRAND AUDIO
-              </p>
-            </div>
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-[#0d090a]">
-              <div className="w-12 h-12 rounded-full border border-red-400/40 bg-red-500/15 flex items-center justify-center text-red-300 mb-3">
-                <Lock className="w-5 h-5" />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-[#0d090a]">
+                <div className="w-12 h-12 rounded-full border border-red-400/40 bg-red-500/15 flex items-center justify-center text-red-300 mb-3">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <p className="text-xs font-mono tracking-[0.2em] text-red-300">
+                  CLASSIFIED // NDA VAULT
+                </p>
+                <p className="mt-1 text-xs text-zinc-400 max-w-xs">
+                  {lang === 'ru'
+                    ? 'Демонстрация коммерческих файлов доступна по запросу в Telegram'
+                    : 'Commercial preview files are unlocked privately via Telegram'}
+                </p>
               </div>
-              <p className="text-xs font-mono tracking-[0.2em] text-red-300">
-                CLASSIFIED // NDA VAULT
-              </p>
-              <p className="mt-1 text-xs text-zinc-400 max-w-xs">
-                {lang === 'ru'
-                  ? 'Демонстрация коммерческих файлов доступна по запросу в Telegram'
-                  : 'Commercial preview files are unlocked privately via Telegram'}
-              </p>
-            </div>
-          )}
+            )}
 
-          {/* Subtle play indicator overlay when paused */}
-          {!isPlaying && (
-            <div className="pointer-events-none absolute inset-0 bg-black/25 flex items-center justify-center">
-              <div className="w-12 h-12 rounded-full bg-black/60 border border-white/40 text-white flex items-center justify-center shadow-lg backdrop-blur-[2px]">
-                <Play className="w-5 h-5 ml-0.5 fill-white" />
+            {/* Subtle play indicator overlay when paused */}
+            {!isPlaying && (
+              <div className="pointer-events-none absolute inset-0 bg-black/25 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-black/60 border border-white/40 text-white flex items-center justify-center shadow-lg backdrop-blur-[2px]">
+                  <Play className="w-5 h-5 ml-0.5 fill-white" />
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
       </div>
     );
   };
+
+  const rangeValue = Math.round(progress * 10);
 
   /** Fullscreen Overlay Portal (works reliably on Desktop, Mobile, and inside iframes) */
   const fullscreenOverlay = isFullscreen
@@ -454,7 +902,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
               {/* Green WMP Seek Bar */}
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-[11px] font-mono font-bold tabular-nums w-11">
-                  {formatTime(currentSec)}
+                  {formatTime(displayCurrentSec)}
                 </span>
                 <div className="relative flex-1 h-3.5 rounded-full bg-gradient-to-b from-[#7f92b8] via-[#d9e4f8] to-[#eef4ff] border border-[#526794] shadow-inner flex items-center px-1">
                   <div
@@ -468,15 +916,24 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                   <input
                     type="range"
                     min={0}
-                    max={100}
-                    value={Math.round(progress)}
+                    max={1000}
+                    value={rangeValue}
                     aria-label={lang === 'ru' ? 'Перемотка видео' : 'Seek video'}
-                    onChange={(e) => handleSeek(Number(e.target.value))}
+                    onPointerDown={() => {
+                      isSeekingRef.current = true;
+                    }}
+                    onPointerUp={() => {
+                      isSeekingRef.current = false;
+                    }}
+                    onBlur={() => {
+                      isSeekingRef.current = false;
+                    }}
+                    onChange={(e) => handleSeek(Number(e.target.value) / 10)}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />
                 </div>
                 <span className="text-[11px] font-mono font-bold tabular-nums w-11 text-right">
-                  {formatTime(durationSec)}
+                  {formatTime(displayDurationSec)}
                 </span>
               </div>
 
@@ -521,7 +978,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                   )}
                   <button
                     type="button"
-                    onClick={() => setMuted((m) => !m)}
+                    onClick={handleToggleMute}
                     aria-label={muted ? 'Unmute' : 'Mute'}
                     className="w-7 h-7 ml-1 rounded-full bg-gradient-to-b from-[#f5f9ff] via-[#c7d7f0] to-[#8da4d1] border border-[#4a608e] text-[#173066] flex items-center justify-center cursor-pointer"
                   >
@@ -533,10 +990,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                     max={100}
                     value={muted ? 0 : volume}
                     aria-label={lang === 'ru' ? 'Громкость' : 'Volume'}
-                    onChange={(e) => {
-                      setMuted(false);
-                      setVolume(Number(e.target.value));
-                    }}
+                    onChange={(e) => handleVolumeChange(Number(e.target.value))}
                     className="hidden sm:block w-24 h-1.5 accent-[#1eb81e] cursor-pointer"
                   />
                 </div>
@@ -564,14 +1018,23 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
               <input
                 type="range"
                 min={0}
-                max={100}
-                value={Math.round(progress)}
+                max={1000}
+                value={rangeValue}
                 aria-label={lang === 'ru' ? 'Перемотка видео' : 'Seek video'}
-                onChange={(e) => handleSeek(Number(e.target.value))}
+                onPointerDown={() => {
+                  isSeekingRef.current = true;
+                }}
+                onPointerUp={() => {
+                  isSeekingRef.current = false;
+                }}
+                onBlur={() => {
+                  isSeekingRef.current = false;
+                }}
+                onChange={(e) => handleSeek(Number(e.target.value) / 10)}
                 className="flex-1 h-1.5 accent-sky-400 cursor-pointer"
               />
               <span className="text-xs font-mono text-zinc-300 tabular-nums">
-                {formatTime(currentSec)} / {formatTime(durationSec)}
+                {formatTime(displayCurrentSec)} / {formatTime(displayDurationSec)}
               </span>
               <button
                 type="button"
@@ -715,7 +1178,13 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
 
               {/* Center Black Video Canvas + Dark WMP Info Strip */}
               <div className="flex-1 min-w-0 flex flex-col bg-black">
-                {renderVideoSurface(false)}
+                {!isFullscreen ? (
+                  renderVideoSurface(false)
+                ) : (
+                  <div className="aspect-video w-full bg-black flex items-center justify-center text-xs font-mono text-zinc-400">
+                    {lang === 'ru' ? 'Воспроизведение на весь экран...' : 'Playing in fullscreen...'}
+                  </div>
+                )}
 
                 {/* Classic Dark Charcoal WMP Info Strip directly under video */}
                 <div className="h-7 px-2 bg-gradient-to-b from-[#2b3140] via-[#1c202b] to-[#12151c] border-t border-[#4b5670] flex items-center justify-between gap-2 text-white">
@@ -743,8 +1212,11 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                     <span className="text-[10.5px] font-sans text-zinc-100 truncate ml-1">
                       {caseItem.filename}
                     </span>
-                    <span className="text-[10px] font-mono text-emerald-400 tabular-nums shrink-0 ml-1">
-                      {kinescopeEmbedUrl ? 'HD · Kinescope' : `${formatTime(currentSec)}/${formatTime(durationSec)}`}
+                    <span
+                      data-testid="wmp-time-readout"
+                      className="text-[10px] font-mono text-[#5ef05e] tabular-nums shrink-0 ml-1"
+                    >
+                      {`${formatTime(displayCurrentSec)} / ${formatTime(displayDurationSec)}`}
                     </span>
                   </div>
 
@@ -823,7 +1295,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
               <div className="flex items-center gap-1.5 mb-1.5">
                 <button
                   type="button"
-                  onClick={() => handleSeek(progress - 10)}
+                  onClick={() => handleStepTime(-5)}
                   aria-label="Rewind"
                   className="h-3.5 px-1.5 rounded-full bg-gradient-to-b from-[#f4f8ff] to-[#9eb4de] border border-[#5d73a3] text-[8px] font-bold text-[#243d70] flex items-center justify-center cursor-pointer"
                 >
@@ -831,6 +1303,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                 </button>
                 <div className="relative flex-1 h-3 rounded-full bg-gradient-to-b from-[#8599c2] via-[#dbe6fa] to-[#f4f8ff] border border-[#5e73a1] shadow-inner flex items-center px-0.5">
                   <div
+                    data-testid="wmp-seek-fill"
                     style={{ width: `${progress}%` }}
                     className="h-1.5 rounded-full bg-gradient-to-r from-[#22b822] to-[#5ef05e]"
                   />
@@ -842,16 +1315,26 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                   <input
                     type="range"
                     min={0}
-                    max={100}
-                    value={Math.round(progress)}
+                    max={1000}
+                    value={rangeValue}
                     aria-label={lang === 'ru' ? 'Перемотка видео' : 'Seek video'}
-                    onChange={(e) => handleSeek(Number(e.target.value))}
+                    data-testid="wmp-seek-slider"
+                    onPointerDown={() => {
+                      isSeekingRef.current = true;
+                    }}
+                    onPointerUp={() => {
+                      isSeekingRef.current = false;
+                    }}
+                    onBlur={() => {
+                      isSeekingRef.current = false;
+                    }}
+                    onChange={(e) => handleSeek(Number(e.target.value) / 10)}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleSeek(progress + 10)}
+                  onClick={() => handleStepTime(5)}
                   aria-label="Fast forward"
                   className="h-3.5 px-1.5 rounded-full bg-gradient-to-b from-[#f4f8ff] to-[#9eb4de] border border-[#5d73a3] text-[8px] font-bold text-[#243d70] flex items-center justify-center cursor-pointer"
                 >
@@ -867,6 +1350,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                     type="button"
                     onClick={togglePlay}
                     aria-label={isPlaying ? 'Pause' : 'Play'}
+                    data-testid="wmp-play-toggle"
                     className="w-9 h-9 rounded-full bg-gradient-to-b from-[#ffffff] via-[#d2e0f7] to-[#8ea6d6] border border-[#4a6191] shadow-[inset_0_1px_1px_#fff,0_1px_3px_rgba(24,42,84,0.4)] hover:brightness-105 active:brightness-95 text-[#183570] flex items-center justify-center cursor-pointer shrink-0"
                   >
                     {isPlaying ? (
@@ -910,7 +1394,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                   <div className="flex items-center gap-1 ml-1">
                     <button
                       type="button"
-                      onClick={() => setMuted((m) => !m)}
+                      onClick={handleToggleMute}
                       aria-label={muted ? 'Unmute' : 'Mute'}
                       className="w-6 h-6 rounded-full bg-gradient-to-b from-[#f7fbff] via-[#cddcf4] to-[#8ea6d4] border border-[#556c9c] hover:brightness-105 text-[#1b366e] flex items-center justify-center cursor-pointer shrink-0"
                     >
@@ -933,10 +1417,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                         max={100}
                         value={muted ? 0 : volume}
                         aria-label={lang === 'ru' ? 'Громкость' : 'Volume'}
-                        onChange={(e) => {
-                          setMuted(false);
-                          setVolume(Number(e.target.value));
-                        }}
+                        onChange={(e) => handleVolumeChange(Number(e.target.value))}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                       />
                     </div>
@@ -969,39 +1450,84 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     return (
       <>
         <div className="overflow-hidden border border-white/10 rounded-xl bg-black">
-          {renderVideoSurface(false)}
-          <div className="px-3 py-2 bg-zinc-950/95 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              {onSelectCase && activePlaylist.length > 1 && (
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleStepCase(-1)}
-                    aria-label={lang === 'ru' ? 'Предыдущее видео' : 'Previous video'}
-                    className="w-6 h-6 rounded bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <SkipBack className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleStepCase(1)}
-                    aria-label={lang === 'ru' ? 'Следующее видео' : 'Next video'}
-                    className="w-6 h-6 rounded bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <SkipForward className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-              <span className="font-mono text-[11px] text-zinc-300 truncate">{caseItem.filename}</span>
+          {!isFullscreen ? (
+            renderVideoSurface(false)
+          ) : (
+            <div className="aspect-video w-full bg-black flex items-center justify-center text-xs font-mono text-zinc-400">
+              {lang === 'ru' ? 'Воспроизведение на весь экран...' : 'Playing in fullscreen...'}
             </div>
+          )}
+          <div className="px-3 py-2 bg-zinc-950/95 border-t border-white/10 flex items-center gap-2.5 text-xs">
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+              className="w-7 h-7 rounded-full bg-white text-black hover:bg-zinc-200 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+            </button>
+
+            {onSelectCase && activePlaylist.length > 1 && (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleStepCase(-1)}
+                  aria-label={lang === 'ru' ? 'Предыдущее видео' : 'Previous video'}
+                  className="w-6 h-6 rounded bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <SkipBack className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleStepCase(1)}
+                  aria-label={lang === 'ru' ? 'Следующее видео' : 'Next video'}
+                  className="w-6 h-6 rounded bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <input
+              type="range"
+              min={0}
+              max={1000}
+              value={rangeValue}
+              aria-label={lang === 'ru' ? 'Перемотка видео' : 'Seek video'}
+              onPointerDown={() => {
+                isSeekingRef.current = true;
+              }}
+              onPointerUp={() => {
+                isSeekingRef.current = false;
+              }}
+              onBlur={() => {
+                isSeekingRef.current = false;
+              }}
+              onChange={(e) => handleSeek(Number(e.target.value) / 10)}
+              className="flex-1 h-1.5 accent-sky-400 cursor-pointer min-w-[70px]"
+            />
+
+            <span className="font-mono text-[11px] text-zinc-300 tabular-nums shrink-0">
+              {formatTime(displayCurrentSec)} / {formatTime(displayDurationSec)}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              aria-label={muted ? 'Unmute' : 'Mute'}
+              className="w-6 h-6 rounded bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+
             <button
               type="button"
               onClick={enterFullscreen}
               aria-label={lang === 'ru' ? 'Открыть видео на полный экран' : 'Open video fullscreen'}
-              className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[11px] flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
             >
               <Maximize2 className="w-3 h-3" />
-              <span>{lang === 'ru' ? 'Полный экран' : 'Fullscreen'}</span>
+              <span className="hidden sm:inline">{lang === 'ru' ? 'Полный экран' : 'Fullscreen'}</span>
             </button>
           </div>
         </div>
@@ -1024,7 +1550,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
             {caseItem.filename}
           </span>
           <span className="bg-black/60 px-2 py-0.5 rounded tabular-nums">
-            {isPlaying ? 'PLAYING' : 'PREVIEW'} · {formatTime(currentSec)} / {formatTime(durationSec)}
+            {isPlaying ? 'PLAYING' : 'PREVIEW'} · {formatTime(displayCurrentSec)} / {formatTime(displayDurationSec)}
           </span>
         </div>
 
@@ -1042,16 +1568,16 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
           <input
             type="range"
             min={0}
-            max={100}
-            value={Math.round(progress)}
+            max={1000}
+            value={rangeValue}
             aria-label={lang === 'ru' ? 'Перемотка видео' : 'Seek video'}
-            onChange={(e) => handleSeek(Number(e.target.value))}
+            onChange={(e) => handleSeek(Number(e.target.value) / 10)}
             className="flex-1 h-1.5 accent-sky-400 cursor-pointer"
           />
 
           <button
             type="button"
-            onClick={() => setMuted((m) => !m)}
+            onClick={handleToggleMute}
             aria-label={muted ? 'Unmute preview' : 'Mute preview'}
             className="w-7 h-7 rounded bg-black/60 text-white/90 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
           >

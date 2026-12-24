@@ -151,13 +151,13 @@ export function createInitialXpWindows(): WindowRegistry {
     },
     about: {
       id: 'about',
-      isOpen: false,
+      isOpen: true,
       isMinimized: false,
       zIndex: 12,
-      x: 132,
-      y: 26,
-      width: 472,
-      height: 615,
+      x: 156,
+      y: 28,
+      width: 540,
+      height: 608,
     },
     portfolio: {
       id: 'portfolio',
@@ -629,4 +629,48 @@ export function getKinescopeEmbedUrl(url?: string): string | null {
   if (!match) return null;
   return `https://kinescope.io/embed/${match[1]}`;
 }
+
+/**
+ * Builds the default plain-text manifesto shown inside the editable Windows XP Notepad window.
+ */
+export function buildDefaultNotepadText(lang: Lang): string {
+  const header = `${SITE_CONFIG.shortName[lang]} — ${SITE_CONFIG.tagline[lang]}`;
+  const statusLine =
+    lang === 'ru'
+      ? `Статус: ${SITE_CONFIG.status.ru}`
+      : `Status: ${SITE_CONFIG.status.en}`;
+  const divider = '================================================';
+  const body = SITE_CONFIG.manifestoParagraphs[lang].join('\n\n');
+  const statsLines = SITE_CONFIG.stats
+    .map((s) => `• ${s.label[lang]}: ${s.value[lang]}`)
+    .join('\n');
+  const contactLine = `• Telegram: ${SITE_CONFIG.telegramHandle}`;
+
+  return [
+    header,
+    statusLine,
+    divider,
+    '',
+    body,
+    '',
+    '------------------------------------------------',
+    statsLines,
+    contactLine,
+    '',
+  ].join('\n');
+}
+
+/**
+ * Computes 1-based Notepad line & column indices for a given caret offset.
+ */
+export function computeLineCol(text: string, selectionStart: number): { line: number; col: number } {
+  const clamped = Math.max(0, Math.min(text.length, selectionStart));
+  const before = text.slice(0, clamped);
+  const lines = before.split('\n');
+  return {
+    line: lines.length,
+    col: (lines[lines.length - 1]?.length ?? 0) + 1,
+  };
+}
+
 

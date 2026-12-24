@@ -19,6 +19,7 @@ import { MobileOS } from './components/MobileOS';
 import { UpgradeTransition } from './components/UpgradeTransition';
 import { WebampPlayer } from './components/WebampPlayer';
 import { XPDesktop } from './components/XPDesktop';
+import { loadKinescopeIframeApi } from './utils/kinescopeApi';
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -94,6 +95,14 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  // Quietly warm up the Kinescope Iframe Player API script so videos open instantaneously
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      loadKinescopeIframeApi().catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const bounds: WindowBounds = useMemo(
     () => ({
@@ -285,6 +294,7 @@ export default function App() {
           onOrderSimilar={handleOrderSimilar}
           onToggleBriefModule={handleToggleBriefModule}
           onClearBriefReference={() => setBriefReferenceTitle(undefined)}
+          onOpenWinamp={() => setWinampOpen(true)}
           onToggleWinamp={() => setWinampOpen((prev) => !prev)}
           onOpenUpgradeWizard={() => setUpgradeWizardOpen(true)}
           onArrangeWindows={handleArrangeXpWindows}

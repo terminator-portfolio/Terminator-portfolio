@@ -59,6 +59,7 @@ interface XPDesktopProps {
   onOrderSimilar: (item: PortfolioCase) => void;
   onToggleBriefModule: (moduleId: string) => void;
   onClearBriefReference: () => void;
+  onOpenWinamp: () => void;
   onToggleWinamp: () => void;
   onOpenUpgradeWizard: () => void;
   onArrangeWindows: () => void;
@@ -88,6 +89,7 @@ export function XPDesktop({
   onOrderSimilar,
   onToggleBriefModule,
   onClearBriefReference,
+  onOpenWinamp,
   onToggleWinamp,
   onOpenUpgradeWizard,
   onArrangeWindows,
@@ -141,7 +143,7 @@ export function XPDesktop({
       id: 'winamp',
       label: t.winampApp,
       icon: <XPWinampIcon size={44} className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]" />,
-      onClick: onToggleWinamp,
+      onClick: onOpenWinamp,
     },
     {
       id: 'nda',
@@ -501,7 +503,7 @@ export function XPDesktop({
               {[
                 { label: t.aboutFile, icon: <XPNotepadIcon size={20} />, action: () => onOpenWindow('about') },
                 { label: t.portfolioFolder, icon: <XPFolderIcon size={20} />, action: () => onOpenWindow('portfolio') },
-                { label: t.winampApp, icon: <XPWinampIcon size={20} />, action: onToggleWinamp },
+                { label: t.winampApp, icon: <XPWinampIcon size={20} />, action: onOpenWinamp },
                 { label: t.ndaFile, icon: <XPZipArchiveIcon size={20} />, action: () => onOpenWindow('nda') },
                 { label: t.contactsFile, icon: <XPContactsIcon size={20} />, action: () => onOpenWindow('contacts') },
               ].map((item) => (

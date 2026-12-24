@@ -25,7 +25,13 @@ import {
 import { PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
 import { Lang, SITE_CONFIG, UI_TEXT } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
-import { buildBriefText, buildTelegramUrl, WindowId } from '../utils/osLogic';
+import {
+  buildBriefText,
+  buildDefaultNotepadText,
+  buildTelegramUrl,
+  computeLineCol,
+  WindowId,
+} from '../utils/osLogic';
 import { CasePreviewPlayer } from './CasePreviewPlayer';
 import {
   XPCdDriveIcon,
@@ -53,64 +59,146 @@ export function AboutManifestoView({
   onOpenBrief: () => void;
 }) {
   const paragraphs = SITE_CONFIG.manifestoParagraphs[lang];
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [notepadText, setNotepadText] = useState<Record<Lang, string>>(() => ({
+    ru: buildDefaultNotepadText('ru'),
+    en: buildDefaultNotepadText('en'),
+  }));
+  const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>(() => {
+    const initial = buildDefaultNotepadText(lang);
+    return computeLineCol(initial, initial.length);
+  });
+  const [copiedNote, setCopiedNote] = useState(false);
+
+  const currentNote = notepadText[lang];
+  const defaultNote = buildDefaultNotepadText(lang);
+  const isModified = currentNote !== defaultNote;
+
+  // Focus the Notepad textarea on open so the authentic blinking caret is active immediately
+  useEffect(() => {
+    if (theme !== 'xp') return;
+    const focusTimer = window.setTimeout(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+      setCursorPos(computeLineCol(el.value, len));
+    }, 60);
+    return () => window.clearTimeout(focusTimer);
+  }, [theme, lang]);
+
+  const syncCursor = (el: HTMLTextAreaElement) => {
+    setCursorPos(computeLineCol(el.value, el.selectionStart ?? el.value.length));
+  };
+
+  const handleResetNotepad = () => {
+    const fresh = buildDefaultNotepadText(lang);
+    setNotepadText((prev) => ({ ...prev, [lang]: fresh }));
+    window.requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(fresh.length, fresh.length);
+      setCursorPos(computeLineCol(fresh, fresh.length));
+    });
+  };
+
+  const handleCopyNotepad = () => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(currentNote).catch(() => {});
+    }
+    setCopiedNote(true);
+    window.setTimeout(() => setCopiedNote(false), 1600);
+    textareaRef.current?.focus();
+  };
 
   if (theme === 'xp') {
     return (
-      <div className="h-full flex flex-col bg-white text-[#111827]">
-        {/* Classic Notepad menu strip */}
-        <div className="px-2.5 py-1 bg-[#ece9d8] border-b border-[#aca899] text-[11px] text-zinc-700 flex items-center gap-3 shrink-0">
-          <span>{lang === 'ru' ? 'Файл' : 'File'}</span>
-          <span>{lang === 'ru' ? 'Правка' : 'Edit'}</span>
-          <span>{lang === 'ru' ? 'Формат' : 'Format'}</span>
-          <span>{lang === 'ru' ? 'Справка' : 'Help'}</span>
+      <div className="h-full flex flex-col bg-white text-black">
+        {/* Classic Windows XP Notepad Menu Bar */}
+        <div className="px-2.5 py-1 bg-[#ece9d8] border-b border-[#aca899] text-[11px] text-zinc-800 flex items-center justify-between gap-2 shrink-0 select-none">
+          <div className="flex items-center gap-3">
+            <span>{lang === 'ru' ? 'Файл' : 'File'}</span>
+            <span>{lang === 'ru' ? 'Правка' : 'Edit'}</span>
+            <span>{lang === 'ru' ? 'Формат' : 'Format'}</span>
+            <span>{lang === 'ru' ? 'Вид' : 'View'}</span>
+            <span className="hidden sm:inline">{lang === 'ru' ? 'Справка' : 'Help'}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyNotepad}
+              className="px-1.5 py-0.5 rounded-[2px] hover:bg-[#316ac5] hover:text-white text-[10.5px] cursor-pointer transition-colors"
+            >
+              {copiedNote
+                ? lang === 'ru'
+                  ? 'Скопировано'
+                  : 'Copied'
+                : lang === 'ru'
+                  ? 'Копировать'
+                  : 'Copy'}
+            </button>
+            {isModified && (
+              <button
+                type="button"
+                onClick={handleResetNotepad}
+                className="px-1.5 py-0.5 rounded-[2px] text-[#003c9d] hover:bg-[#316ac5] hover:text-white text-[10.5px] font-semibold cursor-pointer transition-colors"
+              >
+                {lang === 'ru' ? 'Сбросить' : 'Reset'}
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="p-4 space-y-4 text-[13px] leading-relaxed overflow-y-auto flex-1">
-          <div className="border-b border-zinc-200 pb-3">
-            <p className="font-mono text-[11px] font-semibold text-[#0054e3]">
-              {SITE_CONFIG.shortName[lang]}
-            </p>
-            <h3 className="text-[18px] font-bold text-zinc-900 mt-0.5 leading-snug">
-              {SITE_CONFIG.shortName[lang]} — {SITE_CONFIG.tagline[lang]}
-            </h3>
-            <p className="text-[12px] text-zinc-600 mt-1">{SITE_CONFIG.status[lang]}</p>
-          </div>
+        {/* Authentic Editable Windows XP Notepad Surface with Blinking Caret */}
+        <textarea
+          ref={textareaRef}
+          aria-label={lang === 'ru' ? 'Редактор обо_мне.txt' : 'about_me.txt Notepad editor'}
+          data-testid="xp-notepad-textarea"
+          value={currentNote}
+          spellCheck={false}
+          onChange={(e) => {
+            const nextVal = e.target.value;
+            setNotepadText((prev) => ({ ...prev, [lang]: nextVal }));
+            syncCursor(e.currentTarget);
+          }}
+          onClick={(e) => syncCursor(e.currentTarget)}
+          onKeyUp={(e) => syncCursor(e.currentTarget)}
+          onSelect={(e) => syncCursor(e.currentTarget)}
+          className="flex-1 w-full min-h-0 p-3 bg-white text-black caret-black font-mono text-[12.5px] leading-[1.48] resize-none outline-none border-0 overflow-y-auto selection:bg-[#316ac5] selection:text-white"
+        />
 
-          <div className="space-y-2.5 text-zinc-800">
-            {paragraphs.map((text, idx) => (
-              <p key={idx}>{text}</p>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-zinc-200">
-            {SITE_CONFIG.stats.map((stat) => (
-              <div
-                key={stat.label.en}
-                className="p-2.5 bg-[#f5f4ee] border border-[#d4d0c8] rounded-[2px]"
-              >
-                <div className="text-[11px] text-zinc-600">{stat.label[lang]}</div>
-                <div className="text-[13px] font-bold text-zinc-900 tabular-nums mt-0.5">
-                  {stat.value[lang]}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+        {/* Quick Action Strip + Classic XP Notepad Status Bar */}
+        <div className="px-2.5 py-1.5 bg-[#ece9d8] border-t border-[#aca899] flex flex-wrap items-center justify-between gap-2 shrink-0 select-none">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onOpenPortfolio}
-              className="xp-button xp-button-primary px-3 py-1.5 text-[12px] font-semibold cursor-pointer"
+              className="xp-button xp-button-primary px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
             >
               {lang === 'ru' ? 'Открыть Портфолио' : 'Open Portfolio'}
             </button>
             <button
               type="button"
               onClick={onOpenBrief}
-              className="xp-button px-3 py-1.5 text-[12px] cursor-pointer"
+              className="xp-button px-2.5 py-1 text-[11px] cursor-pointer"
             >
               {lang === 'ru' ? 'Обсудить проект' : 'Start a Project'}
             </button>
+          </div>
+
+          <div
+            data-testid="xp-notepad-status"
+            className="flex items-center gap-2 text-[10.5px] font-mono text-zinc-700 tabular-nums"
+          >
+            <span>
+              {lang === 'ru'
+                ? `Стр ${cursorPos.line}, Стлб ${cursorPos.col}`
+                : `Ln ${cursorPos.line}, Col ${cursorPos.col}`}
+            </span>
+            <span className="text-zinc-400">|</span>
+            <span>UTF-8</span>
           </div>
         </div>
       </div>
