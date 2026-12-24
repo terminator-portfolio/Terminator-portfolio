@@ -9,6 +9,7 @@ import {
   minimizeWindowState,
   moveWindowState,
   openWindowState,
+  toggleMaximizeWindowState,
   WindowBounds,
   WindowId,
   WindowRegistry,
@@ -139,6 +140,10 @@ export default function App() {
     setWindows((prev) => minimizeWindowState(prev, id));
   }, []);
 
+  const handleToggleMaximizeWindow = useCallback((id: WindowId) => {
+    setWindows((prev) => toggleMaximizeWindowState(prev, id));
+  }, []);
+
   const handleCloseWindow = useCallback((id: WindowId) => {
     setWindows((prev) => closeWindowState(prev, id));
   }, []);
@@ -214,15 +219,16 @@ export default function App() {
     setWindows(createInitialXpWindows());
   }, []);
 
-  const showWebamp = !booting && !isMobile && osMode === 'xp' && !upgradeWizardOpen && winampOpen;
+  const showWebamp = !booting && osMode === 'xp' && !upgradeWizardOpen && winampOpen;
 
   return (
     <div className="w-full h-full overflow-hidden" data-os-mode={osMode} data-lang={lang}>
       {booting && <BootScreen lang={lang} onComplete={() => setBooting(false)} />}
 
-      {/* Real Webamp 2.9 instance — cleanly paused/hidden in AI OS v2027 & mobile, restored in XP */}
+      {/* Real Webamp 2.9 instance — works identically on Desktop & Mobile XP, cleanly hidden in AI OS v2027 */}
       <WebampPlayer
         visible={showWebamp}
+        isMobile={isMobile}
         lang={lang}
         onUserClosed={() => setWinampOpen(false)}
         onUserMinimized={() => setWinampOpen(false)}
@@ -237,11 +243,14 @@ export default function App() {
           selectedCase={selectedCase}
           briefModules={briefModules}
           briefReferenceTitle={briefReferenceTitle}
+          winampOpen={winampOpen}
           onToggleLang={() => setLang((prev) => (prev === 'ru' ? 'en' : 'ru'))}
           onSelectCase={handleSelectCase}
           onOrderSimilar={handleOrderSimilar}
           onToggleBriefModule={handleToggleBriefModule}
           onClearBriefReference={() => setBriefReferenceTitle(undefined)}
+          onOpenWinamp={() => setWinampOpen(true)}
+          onToggleWinamp={() => setWinampOpen((prev) => !prev)}
           onOpenUpgradeWizard={() => setUpgradeWizardOpen(true)}
           onDowngradeToXp={handleDowngradeToXp}
         />
@@ -261,6 +270,7 @@ export default function App() {
           onOpenWindow={handleOpenWindow}
           onFocusWindow={handleFocusWindow}
           onMinimizeWindow={handleMinimizeWindow}
+          onToggleMaximizeWindow={handleToggleMaximizeWindow}
           onCloseWindow={handleCloseWindow}
           onMoveWindow={handleMoveWindow}
           onSelectCase={handleSelectCase}
@@ -288,6 +298,7 @@ export default function App() {
           onOpenWindow={handleOpenWindow}
           onFocusWindow={handleFocusWindow}
           onMinimizeWindow={handleMinimizeWindow}
+          onToggleMaximizeWindow={handleToggleMaximizeWindow}
           onCloseWindow={handleCloseWindow}
           onMoveWindow={handleMoveWindow}
           onSelectCase={handleSelectCase}

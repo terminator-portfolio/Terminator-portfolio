@@ -14,12 +14,14 @@ export type WindowId =
   | 'upgrade-wizard'
   | 'arsenal'
   | 'mission-log'
-  | 'sound-engine';
+  | 'sound-engine'
+  | 'paint';
 
 export interface WindowInstance {
   id: WindowId;
   isOpen: boolean;
   isMinimized: boolean;
+  isMaximized?: boolean;
   zIndex: number;
   x: number;
   y: number;
@@ -107,6 +109,21 @@ export function minimizeWindowState(windows: WindowRegistry, id: WindowId): Wind
   };
 }
 
+export function toggleMaximizeWindowState(windows: WindowRegistry, id: WindowId): WindowRegistry {
+  const current = windows[id];
+  const nextZ = getMaxZIndex(windows) + 1;
+  return {
+    ...windows,
+    [id]: {
+      ...current,
+      isOpen: true,
+      isMinimized: false,
+      isMaximized: !current.isMaximized,
+      zIndex: nextZ,
+    },
+  };
+}
+
 export function closeWindowState(windows: WindowRegistry, id: WindowId): WindowRegistry {
   return {
     ...windows,
@@ -114,6 +131,7 @@ export function closeWindowState(windows: WindowRegistry, id: WindowId): WindowR
       ...windows[id],
       isOpen: false,
       isMinimized: false,
+      isMaximized: false,
     },
   };
 }
@@ -153,21 +171,21 @@ export function createInitialXpWindows(): WindowRegistry {
       id: 'about',
       isOpen: true,
       isMinimized: false,
-      zIndex: 12,
-      x: 156,
-      y: 28,
-      width: 540,
-      height: 608,
+      zIndex: 13,
+      x: 132,
+      y: 26,
+      width: 512,
+      height: 612,
     },
     portfolio: {
       id: 'portfolio',
-      isOpen: false,
+      isOpen: true,
       isMinimized: false,
-      zIndex: 13,
-      x: 620,
+      zIndex: 12,
+      x: 658,
       y: 26,
-      width: 506,
-      height: 620,
+      width: 520,
+      height: 612,
     },
     'case-viewer': {
       id: 'case-viewer',
@@ -268,6 +286,16 @@ export function createInitialXpWindows(): WindowRegistry {
       y: 110,
       width: 470,
       height: 440,
+    },
+    paint: {
+      id: 'paint',
+      isOpen: false,
+      isMinimized: false,
+      zIndex: 15,
+      x: 210,
+      y: 42,
+      width: 700,
+      height: 530,
     },
   };
 }
@@ -385,7 +413,7 @@ export function buildBriefText(
 }
 
 export function buildTelegramUrl(handle: string, briefText: string): string {
-  const cleanHandle = handle.trim().replace(/^@/, '') || 'denis_aiterminator';
+  const cleanHandle = handle.trim().replace(/^@/, '') || 'denis_omni';
   const encoded = encodeURIComponent(briefText);
   return `https://t.me/${cleanHandle}?text=${encoded}`;
 }
@@ -634,29 +662,114 @@ export function getKinescopeEmbedUrl(url?: string): string | null {
  * Builds the default plain-text manifesto shown inside the editable Windows XP Notepad window.
  */
 export function buildDefaultNotepadText(lang: Lang): string {
-  const header = `${SITE_CONFIG.shortName[lang]} — ${SITE_CONFIG.tagline[lang]}`;
-  const statusLine =
-    lang === 'ru'
-      ? `Статус: ${SITE_CONFIG.status.ru}`
-      : `Status: ${SITE_CONFIG.status.en}`;
-  const divider = '================================================';
-  const body = SITE_CONFIG.manifestoParagraphs[lang].join('\n\n');
-  const statsLines = SITE_CONFIG.stats
-    .map((s) => `• ${s.label[lang]}: ${s.value[lang]}`)
-    .join('\n');
-  const contactLine = `• Telegram: ${SITE_CONFIG.telegramHandle}`;
+  if (lang === 'ru') {
+    return [
+      'ИИ-КРЕАТОР // 2027 — Один человек, целая студия',
+      'Статус: Свободен для проектов — Q1/Q2 2027',
+      '================================================',
+      '',
+      'Привет, я Денис. В нейросетях более 3 лет, из них 2+ года плотно занимаюсь AI-видеопродакшном, моушн-дизайном и генерацией визуала.',
+      '',
+      'Один Full-Stack ИИ-креатор заменяет классическую продакшн-студию, моушн-отдел и команду разработки — без раздутых смет, пяти уровней менеджеров и месяцев согласований. От идеи и сценария до финального рендера, деплоя сайтов, приложений и настройки автоматизаций всё работает как единый слаженный механизм.',
+      '',
+      'Опыт и масштаб:',
+      'Прошёл путь от небольших задач на фрилансе до крупных коммерческих проектов. Работал с ведущими фармацевтическими компаниями («Герофарм», «Активный компонент»), делал ролик для недельного покерного турнира Winline.',
+      '',
+      'Что делаю:',
+      '— Видеопродакшн и моушн-дизайн полного цикла: рекламные и корпоративные ролики, моушн-графика, музыкальные клипы, видеокарточки, контент для билбордов, больших экранов и экранов ТЦ — весь спектр задач.',
+      '— Контролируемая генерация: точно управляю генерацией изображений, работаю со светом и понимаю, как добиваться реалистичного видео.',
+      '— Музыка и сонграйтинг: большой опыт в написании и создании песен — глубоко понимаю структуру трека, драматургию и ритмику, создаю оригинальную музыку и тексты под ключ.',
+      '— Нодовые пайплайны: собираю кастомные рабочие процессы в ComfyUI.',
+      '— Разработка и автоматизация: создаю сайты и приложения (вайбкодинг), настраиваю ботов, AI-агентов и автоматизацию процессов.',
+      '',
+      'Индустрия AI меняется каждую неделю — я непрерывно осваиваю свежие модели, тестирую новые инструменты и сразу внедряю актуальные тренды в коммерческие проекты.',
+      '',
+      '------------------------------------------------',
+      'AI-СТЕК И ИНСТРУМЕНТЫ',
+      '',
+      '• Видеогенерация и аватары:',
+      '  Seedance, Kling, OmniFlash, MAGI-2, HappyWan, HeyGen',
+      '',
+      '• Генерация изображений:',
+      '  Midjourney, Flux, Seedream, Nano Banana, GPT-4o Image',
+      '',
+      '• Генерация музыки и аудио:',
+      '  Suno, Udio, ElevenLabs',
+      '',
+      '• Кастомные пайплайны (отдельно):',
+      '  ComfyUI',
+      '',
+      '• Монтаж, моушн-дизайн и постпродакшн:',
+      '  CapCut',
+      '',
+      '• LLM, вайбкодинг и разработка:',
+      '  Claude, Gemini, Codex, Google AI Studio, Antigravity',
+      '',
+      '• Автоматизация, боты и агенты:',
+      '  Make, n8n, Zapier',
+      '',
+      '...и другие инструменты под конкретную задачу.',
+      '',
+      '------------------------------------------------',
+      '- Опыт в видео и генерации: 2+ года (в AI — 3+ года)',
+      '- Проектов: 70+',
+      '- Формат: Удалённо / Весь мир',
+      `- Telegram: ${SITE_CONFIG.telegramHandle}`,
+    ].join('\n');
+  }
 
   return [
-    header,
-    statusLine,
-    divider,
+    'AI-CREATOR // 2027 — One person, a full studio',
+    'Status: Available for projects — Q1/Q2 2027',
+    '================================================',
     '',
-    body,
+    'Hi, I am Denis. Over 3 years in AI, including 2+ years focused deeply on AI video production, motion design, and visual generation.',
+    '',
+    'A single Full-Stack AI Creator replaces a traditional production studio, motion team, and engineering squad — without bloated budgets, five layers of managers, or months of handoffs. From idea and script to final render, deploying websites and apps, and setting up automations, everything runs as one synchronized engine.',
+    '',
+    'Experience & Scale:',
+    'Progressed from freelance tasks to large commercial projects. Worked with leading pharmaceutical companies (Geropharm, Active Component) and created a promotional video for the Winline week-long poker tournament.',
+    '',
+    'What I do:',
+    '— Full-cycle video production & motion design: commercials, corporate videos, motion graphics, music videos, marketplace video cards, content for billboards, LED walls, and mall screens.',
+    '— Controlled generation: precise image generation, lighting control, and realistic AI video direction.',
+    '— Music & songwriting: extensive experience writing and producing songs — deep understanding of track structure, dramaturgy, and rhythm; turnkey original music and lyrics.',
+    '— Node pipelines: custom workflows in ComfyUI.',
+    '— Development & automation: websites and apps (vibe-coding), bots, AI agents, and process automation.',
+    '',
+    'The AI industry evolves every week — I continuously adopt fresh models, test new tools, and immediately bring cutting-edge trends into commercial projects.',
     '',
     '------------------------------------------------',
-    statsLines,
-    contactLine,
+    'AI STACK & TOOLS',
     '',
+    '• Video generation & avatars:',
+    '  Seedance, Kling, OmniFlash, MAGI-2, HappyWan, HeyGen',
+    '',
+    '• Image generation:',
+    '  Midjourney, Flux, Seedream, Nano Banana, GPT-4o Image',
+    '',
+    '• Music & audio generation:',
+    '  Suno, Udio, ElevenLabs',
+    '',
+    '• Custom pipelines:',
+    '  ComfyUI',
+    '',
+    '• Editing, motion design & post-production:',
+    '  CapCut',
+    '',
+    '• LLM, vibe-coding & development:',
+    '  Claude, Gemini, Codex, Google AI Studio, Antigravity',
+    '',
+    '• Automation, bots & agents:',
+    '  Make, n8n, Zapier',
+    '',
+    '...and other tools tailored to each project.',
+    '',
+    '------------------------------------------------',
+    '- Video & generation experience: 2+ years (3+ years in AI)',
+    '- Projects: 70+',
+    '- Format: Remote / Worldwide',
+    `- Telegram: ${SITE_CONFIG.telegramHandle}`,
   ].join('\n');
 }
 

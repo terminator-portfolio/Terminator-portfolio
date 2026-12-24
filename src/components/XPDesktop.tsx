@@ -17,12 +17,14 @@ import {
   XPInfoBalloonIcon,
   XPMyComputerIcon,
   XPNotepadIcon,
+  XPPaintIcon,
   XPRecycleBinIcon,
   XPUpgradeExeIcon,
   XPWinampIcon,
   XPWindowsMediaPlayerIcon,
   XPZipArchiveIcon,
 } from './XPIcons';
+import { XPPaintView } from './XPPaintView';
 import {
   AboutManifestoView,
   CaseDetailView,
@@ -53,6 +55,7 @@ interface XPDesktopProps {
   onOpenWindow: (id: WindowId) => void;
   onFocusWindow: (id: WindowId) => void;
   onMinimizeWindow: (id: WindowId) => void;
+  onToggleMaximizeWindow: (id: WindowId) => void;
   onCloseWindow: (id: WindowId) => void;
   onMoveWindow: (id: WindowId, x: number, y: number) => void;
   onSelectCase: (item: PortfolioCase) => void;
@@ -83,6 +86,7 @@ export function XPDesktop({
   onOpenWindow,
   onFocusWindow,
   onMinimizeWindow,
+  onToggleMaximizeWindow,
   onCloseWindow,
   onMoveWindow,
   onSelectCase,
@@ -146,6 +150,12 @@ export function XPDesktop({
       onClick: onOpenWinamp,
     },
     {
+      id: 'paint',
+      label: t.paintApp,
+      icon: <XPPaintIcon size={44} className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]" />,
+      onClick: () => onOpenWindow('paint'),
+    },
+    {
       id: 'nda',
       label: t.ndaFile,
       icon: <XPZipArchiveIcon size={44} className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]" />,
@@ -191,6 +201,11 @@ export function XPDesktop({
         return { title: `A:\\${t.resumeFile}`, icon: <XPNotepadIcon size={16} /> };
       case 'system-info':
         return { title: t.systemInfo, icon: <XPMyComputerIcon size={16} /> };
+      case 'paint':
+        return {
+          title: lang === 'ru' ? 'Безымянный — Paint' : 'untitled — Paint',
+          icon: <XPPaintIcon size={16} />,
+        };
       default:
         return { title: t.myComputer, icon: <XPMyComputerIcon size={16} /> };
     }
@@ -201,6 +216,7 @@ export function XPDesktop({
     'about',
     'portfolio',
     'case-viewer',
+    'paint',
     'nda',
     'contacts',
     'recycle-bin',
@@ -314,6 +330,7 @@ export function XPDesktop({
             bounds={bounds}
             onFocus={() => onFocusWindow(id)}
             onMinimize={() => onMinimizeWindow(id)}
+            onToggleMaximize={() => onToggleMaximizeWindow(id)}
             onClose={() => onCloseWindow(id)}
             onMove={(x, y) => onMoveWindow(id, x, y)}
           >
@@ -336,6 +353,7 @@ export function XPDesktop({
               <PortfolioExplorerView
                 lang={lang}
                 theme="xp"
+                initialSection="video"
                 onSelectCase={onSelectCase}
               />
             )}
@@ -368,6 +386,7 @@ export function XPDesktop({
                 onStartUpgrade={onOpenUpgradeWizard}
               />
             )}
+            {id === 'paint' && <XPPaintView lang={lang} />}
           </DraggableWindow>
         );
       })}
@@ -504,6 +523,7 @@ export function XPDesktop({
                 { label: t.aboutFile, icon: <XPNotepadIcon size={20} />, action: () => onOpenWindow('about') },
                 { label: t.portfolioFolder, icon: <XPFolderIcon size={20} />, action: () => onOpenWindow('portfolio') },
                 { label: t.winampApp, icon: <XPWinampIcon size={20} />, action: onOpenWinamp },
+                { label: t.paintApp, icon: <XPPaintIcon size={20} />, action: () => onOpenWindow('paint') },
                 { label: t.ndaFile, icon: <XPZipArchiveIcon size={20} />, action: () => onOpenWindow('nda') },
                 { label: t.contactsFile, icon: <XPContactsIcon size={20} />, action: () => onOpenWindow('contacts') },
               ].map((item) => (

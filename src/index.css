@@ -289,9 +289,10 @@
   animation: osGlitchFlash 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Keep Webamp cleanly layered above wallpaper and below modals/start menu */
+/* Keep Webamp cleanly layered above mobile backdrop (z-62) and below taskbar/start menu (z-80+) */
 #webamp {
-  z-index: 45 !important;
+  z-index: 75;
+  touch-action: manipulation;
 }
 
 /* Custom sleek scrollbars */

@@ -48,14 +48,14 @@ export const SITE_CONFIG = {
     en: 'AI-Terminator 2027',
   },
   shortName: {
-    ru: 'AI-ТЕРМИНАТОР // 2027',
-    en: 'AI-TERMINATOR // 2027',
+    ru: 'ИИ-КРЕАТОР // 2027',
+    en: 'AI-CREATOR // 2027',
   },
   tagline: {
     ru: 'Один человек, целая студия',
     en: 'One person, a full studio',
   },
-  telegramHandle: '@denis_aiterminator',
+  telegramHandle: '@denis_omni',
   status: {
     ru: 'Свободен для проектов — Q1/Q2 2027',
     en: 'Available for projects — Q1/Q2 2027',
@@ -66,8 +66,8 @@ export const SITE_CONFIG = {
   },
   stats: [
     {
-      label: { ru: 'Опыт', en: 'Experience' },
-      value: { ru: '3+ года', en: '3+ years' },
+      label: { ru: 'Опыт в видео и генерации', en: 'Video & AI Generation' },
+      value: { ru: '2+ года (в AI — 3+ года)', en: '2+ yrs (3+ yrs in AI)' },
     },
     {
       label: { ru: 'Проектов', en: 'Projects' },
@@ -75,7 +75,7 @@ export const SITE_CONFIG = {
     },
     {
       label: { ru: 'AI-Стек', en: 'AI Stack' },
-      value: { ru: '30+ инструментов', en: '30+ tools' },
+      value: { ru: 'Seedance, Kling, ComfyUI…', en: 'Seedance, Kling, ComfyUI…' },
     },
     {
       label: { ru: 'Формат', en: 'Format' },
@@ -84,14 +84,16 @@ export const SITE_CONFIG = {
   ] as StatItem[],
   manifestoParagraphs: {
     ru: [
-      'В 2027 году один Full-Stack AI-креатор заменяет классическую продакшн-студию, моушн-отдел и продуктовую IT-команду. Без раздутых смет, пяти уровней менеджеров и месяцев согласований.',
-      'Я соединяю режиссуру AI-видео и коммерческого CGI, разработку быстрых интерактивных сайтов и Web-MVP, автономных AI-агентов для бизнеса и конвейерные контент-заводы.',
-      'От первого промпта и сценария до финального рендера, деплоя в продакшн и автоматизации заявок — всё работает как единый слаженный механизм.',
+      'Привет, я Денис. В нейросетях более 3 лет, из них 2+ года плотно занимаюсь AI-видеопродакшном, моушн-дизайном и генерацией визуала.',
+      'Один Full-Stack ИИ-креатор заменяет классическую продакшн-студию, моушн-отдел и команду разработки — без раздутых смет, пяти уровней менеджеров и месяцев согласований. От идеи и сценария до финального рендера, деплоя сайтов, приложений и настройки автоматизаций всё работает как единый слаженный механизм.',
+      'Прошёл путь от небольших задач на фрилансе до крупных коммерческих проектов. Работал с ведущими фармацевтическими компаниями («Герофарм», «Активный компонент»), делал ролик для недельного покерного турнира Winline.',
+      'Индустрия AI меняется каждую неделю — я непрерывно осваиваю свежие модели, тестирую новые инструменты и сразу внедряю актуальные тренды в коммерческие проекты.',
     ],
     en: [
-      'In 2027, a single Full-Stack AI Creator replaces a traditional video production studio, a motion graphics team, and an IT engineering squad — without agency bloat or months of handoffs.',
-      'I unify AI cinema & commercial CGI directing, interactive websites & rapid Web-MVP engineering, autonomous business AI agents, and scalable short-form content pipelines.',
-      'From initial creative direction and prototyping to final render, live deployment, and workflow automation — everything operates as one synchronized studio engine.',
+      'Hi, I am Denis. Over 3 years in AI, including 2+ years focused deeply on AI video production, motion design, and visual generation.',
+      'A single Full-Stack AI Creator replaces a traditional production studio, motion team, and engineering squad — without bloated budgets, five layers of managers, or months of handoffs. From idea and script to final render, deploying websites and apps, and setting up automations, everything runs as one synchronized engine.',
+      'Progressed from freelance tasks to major commercial campaigns, working with leading pharma brands (Geropharm, Active Component) and producing video for the Winline week-long poker tournament.',
+      'The AI industry evolves every week — I continuously adopt fresh models, test new tools, and immediately bring cutting-edge trends into commercial projects.',
     ],
   },
   briefModules: [
@@ -129,43 +131,53 @@ export const SITE_CONFIG = {
   arsenal: [
     {
       id: 'video-engine',
-      title: { ru: 'Video Engine', en: 'Video Engine' },
+      title: { ru: 'Видеогенерация и аватары', en: 'Video Generation & Avatars' },
       subtitle: {
-        ru: 'Кинематографический AI-продакшн, режиссура, CGI и композитинг',
-        en: 'Cinematic AI production, directing, CGI, and compositing',
+        ru: 'Коммерческий AI-видеопродакшн полного цикла, свет, реализм и нодовые пайплайны',
+        en: 'Full-cycle commercial AI video production, lighting, realism, and node pipelines',
       },
       level: 96,
-      tools: ['Veo / Kling / Runway', 'ComfyUI Custom Nodes', 'After Effects', 'DaVinci Resolve', 'Blender CGI'],
+      tools: ['Seedance', 'Kling', 'OmniFlash', 'MAGI-2', 'HappyWan', 'HeyGen', 'ComfyUI', 'CapCut'],
+    },
+    {
+      id: 'image-gen',
+      title: { ru: 'Генерация изображений', en: 'Image Generation' },
+      subtitle: {
+        ru: 'Контролируемый визуал, работа со светом и консистентность кадров',
+        en: 'Controlled visual generation, lighting design, and frame consistency',
+      },
+      level: 95,
+      tools: ['Midjourney', 'Flux', 'Seedream', 'Nano Banana', 'GPT-4o Image', 'ComfyUI'],
+    },
+    {
+      id: 'music-audio',
+      title: { ru: 'Генерация музыки и аудио', en: 'Music & Audio Generation' },
+      subtitle: {
+        ru: 'Оригинальная музыка, сонграйтинг, драматургия трека и озвучка под ключ',
+        en: 'Original music, songwriting, track dramaturgy, and turnkey audio production',
+      },
+      level: 94,
+      tools: ['Suno', 'Udio', 'ElevenLabs'],
     },
     {
       id: 'web-mvp',
-      title: { ru: 'Web & MVP', en: 'Web & MVP' },
+      title: { ru: 'LLM, вайбкодинг и разработка', en: 'LLM, Vibe-Coding & Dev' },
       subtitle: {
-        ru: 'Интерактивные сайты, Web-сервисы и быстрый запуск продуктов',
-        en: 'Interactive sites, web apps, and rapid product launches',
+        ru: 'Сайты, приложения, Web-MVP и быстрый деплой продуктов',
+        en: 'Websites, apps, Web-MVPs, and rapid product launches',
       },
       level: 93,
-      tools: ['React 19', 'TypeScript', 'Next.js / Vite', 'Tailwind CSS', 'Node.js / APIs'],
+      tools: ['Claude', 'Gemini', 'Codex', 'Google AI Studio', 'Antigravity'],
     },
     {
       id: 'ai-agents',
-      title: { ru: 'AI Agents & Automation', en: 'AI Agents & Automation' },
+      title: { ru: 'Автоматизация, боты и агенты', en: 'Automation, Bots & Agents' },
       subtitle: {
-        ru: 'Автономные пайплайны, Telegram-боты, CRM и мультиагентные связки',
-        en: 'Autonomous pipelines, Telegram bots, CRM, and multi-agent flows',
+        ru: 'Автономные пайплайны, Telegram-боты, AI-агенты и бизнес-автоматизация',
+        en: 'Autonomous pipelines, Telegram bots, AI agents, and business workflows',
       },
       level: 91,
-      tools: ['n8n / Make', 'Python / TypeScript Agents', 'LLM Tool Calling', 'RAG Pipelines', 'Telegram Bot API'],
-    },
-    {
-      id: 'audio-lipsync',
-      title: { ru: 'Audio & Lip-Sync', en: 'Audio & Lip-Sync' },
-      subtitle: {
-        ru: 'Генерация музыки, бренд-саунд, дубляж и точная синхронизация губ',
-        en: 'Music generation, brand audio, dubbing, and frame-accurate lip-sync',
-      },
-      level: 89,
-      tools: ['ElevenLabs', 'Suno / Udio', 'SyncLabs / LatentSync', 'Ableton Live', 'Web Audio API'],
+      tools: ['Make', 'n8n', 'Zapier', 'AI Agents', 'Telegram Bots'],
     },
   ] as ArsenalCategory[],
   missionLog: [
@@ -258,6 +270,7 @@ export const UI_TEXT = {
     aboutFile: 'обо_мне.txt',
     portfolioFolder: 'Портфолио_2027',
     winampApp: 'Winamp',
+    paintApp: 'Paint',
     ndaFile: 'Секретный_архив.zip',
     contactsFile: 'Контакты.lnk',
     upgradeExe: 'ОБНОВЛЕНИЕ_2027.exe',
@@ -321,6 +334,7 @@ export const UI_TEXT = {
     aboutFile: 'about_me.txt',
     portfolioFolder: 'Portfolio_2027',
     winampApp: 'Winamp',
+    paintApp: 'Paint',
     ndaFile: 'Classified_Archive.zip',
     contactsFile: 'Contacts.lnk',
     upgradeExe: 'UPGRADE_2027.exe',

@@ -38,6 +38,7 @@ import {
   XPFloppyIcon,
   XPFolderIcon,
   XPHardDriveIcon,
+  XPVideoFileIcon,
   XPWinampIcon,
 } from './XPIcons';
 
@@ -66,7 +67,9 @@ export function AboutManifestoView({
   }));
   const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>(() => {
     const initial = buildDefaultNotepadText(lang);
-    return computeLineCol(initial, initial.length);
+    const firstBreak = initial.indexOf('\n');
+    const pos = firstBreak > 0 ? firstBreak : 0;
+    return computeLineCol(initial, pos);
   });
   const [copiedNote, setCopiedNote] = useState(false);
 
@@ -74,16 +77,18 @@ export function AboutManifestoView({
   const defaultNote = buildDefaultNotepadText(lang);
   const isModified = currentNote !== defaultNote;
 
-  // Focus the Notepad textarea on open so the authentic blinking caret is active immediately
+  // Focus the Notepad textarea on open with the blinking caret right on line 1 (scrollTop = 0)
   useEffect(() => {
     if (theme !== 'xp') return;
     const focusTimer = window.setTimeout(() => {
       const el = textareaRef.current;
       if (!el) return;
       el.focus();
-      const len = el.value.length;
-      el.setSelectionRange(len, len);
-      setCursorPos(computeLineCol(el.value, len));
+      const firstBreak = el.value.indexOf('\n');
+      const pos = firstBreak > 0 ? firstBreak : 0;
+      el.setSelectionRange(pos, pos);
+      el.scrollTop = 0;
+      setCursorPos(computeLineCol(el.value, pos));
     }, 60);
     return () => window.clearTimeout(focusTimer);
   }, [theme, lang]);
@@ -282,18 +287,22 @@ export function PortfolioExplorerView({
   theme,
   onSelectCase,
   initialSection = 'root',
+  initialVideoFolderId = null,
 }: CommonViewProps & {
   onSelectCase: (caseItem: PortfolioCase) => void;
   initialSection?: 'root' | 'video' | 'audio';
+  initialVideoFolderId?: string | null;
 }) {
   const [section, setSection] = useState<'root' | 'video' | 'audio'>(initialSection);
-  const [activeVideoFolderId, setActiveVideoFolderId] = useState<string | null>(null);
+  const [activeVideoFolderId, setActiveVideoFolderId] = useState<string | null>(
+    initialVideoFolderId
+  );
 
-  // Sync if caller explicitly switches initial section (e.g. mobile mini-window tap)
+  // Sync if caller explicitly switches initial section or subfolder (e.g. mobile mini-window tap)
   useEffect(() => {
     setSection(initialSection);
-    setActiveVideoFolderId(null);
-  }, [initialSection]);
+    setActiveVideoFolderId(initialVideoFolderId);
+  }, [initialSection, initialVideoFolderId]);
 
   // Inline audio player state for the 5 Winamp songs inside the "Аудио" folder
   const audioTracks = getResolvedDemoTracks();
@@ -514,45 +523,19 @@ export function PortfolioExplorerView({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4 items-start pt-1">
                   {activeVideoFolder.items.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => onSelectCase(item)}
-                      className="group text-left p-2.5 rounded-[3px] border border-[#dcd8cb] hover:border-[#316ac5] hover:bg-[#eef4ff] transition-colors flex items-start gap-2.5 cursor-pointer"
+                      title={`${item.title[lang]} · ${item.duration[lang]}`}
+                      className="group flex flex-col items-center text-center gap-1.5 p-2 rounded-[3px] border border-transparent hover:border-[#b9d0f6] hover:bg-[#eef4ff] focus:border-[#316ac5] focus:bg-[#dce8fb] transition-colors cursor-pointer"
                     >
-                      <div className="relative w-16 h-11 rounded bg-zinc-900 border border-[#7f9db9] overflow-hidden flex items-center justify-center shrink-0">
-                        {item.previewImage ? (
-                          <img
-                            src={item.previewImage}
-                            alt={item.title[lang]}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          getFileIcon(item.fileType, 'xp')
-                        )}
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-black/20 flex items-center justify-center"
-                        >
-                          <span className="w-6 h-6 rounded-full bg-black/65 border border-white/70 flex items-center justify-center shadow-sm group-hover:scale-110 group-hover:bg-[#1b6be0] transition-all">
-                            <Play className="w-3 h-3 fill-white text-white ml-0.5" />
-                          </span>
-                        </span>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-bold text-[#0b3c91] group-hover:underline truncate font-mono">
-                          {item.filename}
-                        </div>
-                        <div className="text-[12px] text-zinc-900 font-medium leading-snug line-clamp-2 mt-0.5">
-                          {item.title[lang]}
-                        </div>
-                        <div className="text-[10px] text-zinc-600 mt-1 truncate">
-                          {item.category[lang]} · {item.duration[lang]}
-                        </div>
-                      </div>
+                      <XPVideoFileIcon size={48} />
+                      <span className="text-[11px] font-normal text-zinc-900 group-hover:text-[#0b3c91] group-focus:bg-[#316ac5] group-focus:text-white leading-snug break-words px-1 py-0.5 rounded-[2px] w-full">
+                        {item.filename}
+                      </span>
                     </button>
                   ))}
                 </div>

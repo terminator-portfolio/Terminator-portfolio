@@ -14,22 +14,24 @@ import {
   minimizeWindowState,
   openWindowState,
   searchCommands,
+  toggleMaximizeWindowState,
 } from './osLogic';
 import { computeProgressPercent, computeTargetSeconds } from './kinescopeApi';
+import { floodFillPixels, hexToRgba, rgbaToHex, XP_PAINT_PALETTE_BOTTOM, XP_PAINT_PALETTE_TOP } from './paintUtils';
 import { PORTFOLIO_CASES, VIDEO_FOLDERS } from '../data/cases';
 import { SITE_CONFIG } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
 
-test('window manager starts with only Notepad (about) open and handles open, focus, minimize, close with monotonic z-index', () => {
+test('window manager starts with Notepad (about) and Video folder (portfolio) open and handles focus, minimize, close with monotonic z-index', () => {
   const initial = createInitialXpWindows();
   assert.equal(initial.about.isOpen, true, 'Expected Notepad (about) to start open');
+  assert.equal(initial.portfolio.isOpen, true, 'Expected Video folder (portfolio) to start open');
   for (const win of Object.values(initial)) {
-    if (win.id === 'about') continue;
+    if (win.id === 'about' || win.id === 'portfolio') continue;
     assert.equal(win.isOpen, false, `Expected ${win.id} to start closed`);
   }
 
-  const withPortfolio = openWindowState(initial, 'portfolio');
-  const opened = openWindowState(withPortfolio, 'my-computer');
+  const opened = openWindowState(initial, 'my-computer');
   assert.equal(opened['my-computer'].isOpen, true);
   assert.equal(opened['my-computer'].isMinimized, false);
   assert.ok(opened['my-computer'].zIndex > opened.portfolio.zIndex);
@@ -37,13 +39,22 @@ test('window manager starts with only Notepad (about) open and handles open, foc
   const focusedAbout = focusWindowState(opened, 'about');
   assert.ok(focusedAbout.about.zIndex > focusedAbout['my-computer'].zIndex);
 
-  const minimized = minimizeWindowState(focusedAbout, 'about');
+  const maximized = toggleMaximizeWindowState(focusedAbout, 'about');
+  assert.equal(maximized.about.isMaximized, true);
+  assert.equal(maximized.about.isMinimized, false);
+  assert.ok(maximized.about.zIndex > focusedAbout.about.zIndex);
+
+  const restored = toggleMaximizeWindowState(maximized, 'about');
+  assert.equal(restored.about.isMaximized, false);
+
+  const minimized = minimizeWindowState(restored, 'about');
   assert.equal(minimized.about.isMinimized, true);
   assert.equal(minimized.about.isOpen, true);
 
-  const closed = closeWindowState(minimized, 'about');
+  const closed = closeWindowState(toggleMaximizeWindowState(minimized, 'about'), 'about');
   assert.equal(closed.about.isOpen, false);
   assert.equal(closed.about.isMinimized, false);
+  assert.equal(closed.about.isMaximized, false);
 });
 
 test('clampWindowPosition keeps title bar reachable inside viewport bounds', () => {
@@ -63,9 +74,9 @@ test('buildBriefText and buildTelegramUrl encode RU and EN briefs properly', () 
   assert.match(ruBrief, /Сайты и Web-MVP/);
   assert.match(ruBrief, /Нужно к пятнице/);
 
-  assert.equal(SITE_CONFIG.telegramHandle, '@denis_aiterminator');
+  assert.equal(SITE_CONFIG.telegramHandle, '@denis_omni');
   const url = buildTelegramUrl(SITE_CONFIG.telegramHandle, ruBrief);
-  assert.ok(url.startsWith('https://t.me/denis_aiterminator?text='));
+  assert.ok(url.startsWith('https://t.me/denis_omni?text='));
   assert.ok(url.includes(encodeURIComponent('AI-Видео')));
 
   const enBrief = buildBriefText('en', ['ai-agents'], 'Need CRM bot');
@@ -164,8 +175,17 @@ test('generateWavBytes creates a valid RIFF/WAVE PCM header and non-silent audio
 
 test('Notepad default text and line/column cursor calculation work accurately', () => {
   const ruText = buildDefaultNotepadText('ru');
-  assert.match(ruText, /AI-ТЕРМИНАТОР/);
-  assert.match(ruText, /@denis_aiterminator/);
+  assert.match(ruText, /ИИ-КРЕАТОР \/\/ 2027/);
+  assert.match(ruText, /Привет, я Денис/);
+  assert.match(ruText, /моушн-дизайном/);
+  assert.match(ruText, /команду разработки/);
+  assert.match(ruText, /Герофарм/);
+  assert.match(ruText, /Winline/);
+  assert.match(ruText, /Музыка и сонграйтинг/);
+  assert.match(ruText, /Индустрия AI меняется каждую неделю/);
+  assert.match(ruText, /Suno, Udio, ElevenLabs/);
+  assert.match(ruText, /ComfyUI/);
+  assert.match(ruText, /@denis_omni/);
 
   const posStart = computeLineCol('abc\ndef\nghi', 0);
   assert.deepEqual(posStart, { line: 1, col: 1 });
@@ -188,4 +208,37 @@ test('Kinescope progress percentage and target seek seconds stay cleanly clamped
   assert.equal(computeTargetSeconds(-10, 80), 0);
   assert.equal(computeTargetSeconds(50, 0), 0);
 });
+
+test('XP Paint palette, color conversion, and scanline flood-fill work accurately', () => {
+  assert.equal(XP_PAINT_PALETTE_TOP.length, 14);
+  assert.equal(XP_PAINT_PALETTE_BOTTOM.length, 14);
+  assert.deepEqual(hexToRgba('#ff8040'), [255, 128, 64, 255]);
+  assert.deepEqual(hexToRgba('#0f0'), [0, 255, 0, 255]);
+  assert.equal(rgbaToHex(0, 128, 255), '#0080ff');
+
+  // Create a 4x4 white buffer with a black vertical barrier at x=2
+  const width = 4;
+  const height = 4;
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = (y * width + x) * 4;
+      const isBarrier = x === 2;
+      pixels[idx] = isBarrier ? 0 : 255;
+      pixels[idx + 1] = isBarrier ? 0 : 255;
+      pixels[idx + 2] = isBarrier ? 0 : 255;
+      pixels[idx + 3] = 255;
+    }
+  }
+
+  // Flood-fill left side (x=0, y=0) with red; should fill 2x4 = 8 pixels without crossing barrier
+  const filled = floodFillPixels(pixels, width, height, 0, 0, [255, 0, 0, 255]);
+  assert.equal(filled, 8);
+  assert.equal(pixels[(0 * width + 1) * 4], 255);
+  assert.equal(pixels[(0 * width + 1) * 4 + 1], 0);
+  // Right side (x=3, y=0) must remain white
+  assert.equal(pixels[(0 * width + 3) * 4], 255);
+  assert.equal(pixels[(0 * width + 3) * 4 + 1], 255);
+});
+
 

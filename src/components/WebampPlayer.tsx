@@ -5,6 +5,7 @@ import { getResolvedDemoTracks } from '../data/tracks';
 
 interface WebampPlayerProps {
   visible: boolean;
+  isMobile?: boolean;
   lang: Lang;
   onUserClosed: () => void;
   onUserMinimized: () => void;
@@ -71,6 +72,7 @@ function resolveAbsoluteTrackUrl(rawUrl: string): string {
 
 export function WebampPlayer({
   visible,
+  isMobile = false,
   lang,
   onUserClosed,
   onUserMinimized,
@@ -105,7 +107,7 @@ export function WebampPlayer({
       intentionalHideRef.current = false;
       if (webampEl) {
         webampEl.style.display = 'block';
-        webampEl.style.zIndex = '65';
+        webampEl.style.zIndex = isMobile ? '75' : '65';
       }
       try {
         instance.reopen();
@@ -172,7 +174,7 @@ export function WebampPlayer({
             url: resolveAbsoluteTrackUrl(tr.url),
             duration: tr.duration,
           })),
-          zIndex: 65,
+          zIndex: isMobile ? 75 : 65,
         });
 
         const unsubClose = instance.onClose(() => {
@@ -256,15 +258,28 @@ export function WebampPlayer({
 
   return (
     <>
-      {/* Positioning anchor for Webamp in the clean right desktop zone */}
+      {/* Subtle backdrop on mobile so original Winamp 2.9 pops clearly above the desktop while keeping taskbar accessible */}
+      {visible && ready && isMobile && (
+        <div
+          aria-hidden="true"
+          onClick={onUserMinimized}
+          className="fixed inset-x-0 top-7 bottom-9 z-[62] bg-black/35 backdrop-blur-[1px]"
+        />
+      )}
+
+      {/* Positioning anchor for Webamp: centered on mobile (275px fits 390px cleanly), right zone on desktop */}
       <div
         ref={anchorRef}
         data-testid="webamp-anchor"
-        className="pointer-events-none fixed right-[156px] top-[204px] w-1 h-1"
+        className={
+          isMobile
+            ? 'pointer-events-none fixed left-1/2 top-[236px] w-1 h-1'
+            : 'pointer-events-none fixed right-[156px] top-[204px] w-1 h-1'
+        }
       />
 
-      {/* Compact XP utility button right below Webamp for one-click local MP3/WAV upload */}
-      {visible && ready && (
+      {/* Compact desktop XP utility button for adding local MP3/WAV files (hidden on mobile per user request) */}
+      {visible && ready && !isMobile && (
         <div className="fixed right-[22px] top-[396px] z-[66] flex items-center gap-1.5">
           <input
             ref={fileInputRef}

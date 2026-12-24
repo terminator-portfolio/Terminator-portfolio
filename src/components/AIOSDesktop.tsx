@@ -48,6 +48,7 @@ interface AIOSDesktopProps {
   onOpenWindow: (id: WindowId) => void;
   onFocusWindow: (id: WindowId) => void;
   onMinimizeWindow: (id: WindowId) => void;
+  onToggleMaximizeWindow: (id: WindowId) => void;
   onCloseWindow: (id: WindowId) => void;
   onMoveWindow: (id: WindowId, x: number, y: number) => void;
   onSelectCase: (item: PortfolioCase) => void;
@@ -72,6 +73,7 @@ export function AIOSDesktop({
   onOpenWindow,
   onFocusWindow,
   onMinimizeWindow,
+  onToggleMaximizeWindow,
   onCloseWindow,
   onMoveWindow,
   onSelectCase,
@@ -289,6 +291,7 @@ export function AIOSDesktop({
             bounds={bounds}
             onFocus={() => onFocusWindow(id)}
             onMinimize={() => onMinimizeWindow(id)}
+            onToggleMaximize={() => onToggleMaximizeWindow(id)}
             onClose={() => onCloseWindow(id)}
             onMove={(x, y) => onMoveWindow(id, x, y)}
           >

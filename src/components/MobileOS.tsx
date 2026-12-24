@@ -17,7 +17,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { PortfolioCase } from '../data/cases';
+import { PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
 import { Lang, OSMode, SITE_CONFIG, UI_TEXT } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
 import { buildBriefText, buildDefaultNotepadText, buildTelegramUrl, WindowId } from '../utils/osLogic';
@@ -41,11 +41,13 @@ import {
   XPInfoBalloonIcon,
   XPMyComputerIcon,
   XPNotepadIcon,
+  XPPaintIcon,
   XPRecycleBinIcon,
   XPUpgradeExeIcon,
   XPWinampIcon,
   XPZipArchiveIcon,
 } from './XPIcons';
+import { XPPaintView } from './XPPaintView';
 
 interface MobileOSProps {
   osMode: OSMode;
@@ -55,11 +57,14 @@ interface MobileOSProps {
   selectedCase: PortfolioCase | null;
   briefModules: string[];
   briefReferenceTitle?: string;
+  winampOpen: boolean;
   onToggleLang: () => void;
   onSelectCase: (item: PortfolioCase) => void;
   onOrderSimilar: (item: PortfolioCase) => void;
   onToggleBriefModule: (moduleId: string) => void;
   onClearBriefReference: () => void;
+  onOpenWinamp: () => void;
+  onToggleWinamp: () => void;
   onOpenUpgradeWizard: () => void;
   onDowngradeToXp: () => void;
 }
@@ -204,11 +209,14 @@ export function MobileOS({
   selectedCase,
   briefModules,
   briefReferenceTitle,
+  winampOpen,
   onToggleLang,
   onSelectCase,
   onOrderSimilar,
   onToggleBriefModule,
   onClearBriefReference,
+  onOpenWinamp,
+  onToggleWinamp,
   onOpenUpgradeWizard,
   onDowngradeToXp,
 }: MobileOSProps) {
@@ -217,22 +225,26 @@ export function MobileOS({
 
   // Modal/focused overlay window when tapping any icon or case
   const [overlayWindow, setOverlayWindow] = useState<WindowId | null>(null);
-  const [portfolioSection, setPortfolioSection] = useState<'root' | 'video' | 'audio'>('root');
-  // Desktop mini windows open state on the miniature desktop (Notepad open by default)
+  const [overlayMaximized, setOverlayMaximized] = useState(true);
+  const [portfolioSection, setPortfolioSection] = useState<'root' | 'video' | 'audio'>('video');
+  const [portfolioVideoFolderId, setPortfolioVideoFolderId] = useState<string | null>(null);
+  // Desktop mini windows open state on the miniature desktop (Notepad + Video folder open by default)
   const [miniAboutOpen, setMiniAboutOpen] = useState(true);
   const [miniNotepadText, setMiniNotepadText] = useState<Record<Lang, string>>(() => ({
     ru: buildDefaultNotepadText('ru'),
     en: buildDefaultNotepadText('en'),
   }));
-  const [miniPortfolioOpen, setMiniPortfolioOpen] = useState(false);
+  const [miniPortfolioOpen, setMiniPortfolioOpen] = useState(true);
   const [miniBriefOpen, setMiniBriefOpen] = useState(false);
   const [balloonOpen, setBalloonOpen] = useState(true);
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [resolvedBg, setResolvedBg] = useState(wallpaperUrl);
 
-  const openPortfolioAt = (sec: 'root' | 'video' | 'audio') => {
+  const openPortfolioAt = (sec: 'root' | 'video' | 'audio', videoFolderId: string | null = null) => {
     setPortfolioSection(sec);
+    setPortfolioVideoFolderId(videoFolderId);
     setMiniPortfolioOpen(true);
+    setOverlayMaximized(true);
     setOverlayWindow('portfolio');
   };
 
@@ -287,6 +299,8 @@ export function MobileOS({
         return t.dockMissionLog;
       case 'sound-engine':
         return isXp ? 'Winamp' : t.dockSound;
+      case 'paint':
+        return lang === 'ru' ? 'Безымянный — Paint' : 'untitled — Paint';
       default:
         return SITE_CONFIG.brandName[lang];
     }
@@ -299,9 +313,10 @@ export function MobileOS({
     const xpDesktopIcons = [
       { id: 'my-computer', label: t.myComputer, icon: <XPMyComputerIcon size={36} />, onClick: () => setOverlayWindow('my-computer') },
       { id: 'about', label: t.aboutFile, icon: <XPNotepadIcon size={36} />, onClick: () => { setMiniAboutOpen(true); setOverlayWindow('about'); } },
-      { id: 'portfolio', label: t.portfolioFolder, icon: <XPFolderIcon size={36} />, onClick: () => openPortfolioAt('root') },
+      { id: 'portfolio', label: t.portfolioFolder, icon: <XPFolderIcon size={36} />, onClick: () => openPortfolioAt('video') },
       { id: 'recycle-bin', label: t.recycleBin, icon: <XPRecycleBinIcon size={36} />, onClick: () => setOverlayWindow('recycle-bin') },
-      { id: 'winamp', label: t.winampApp, icon: <XPWinampIcon size={36} />, onClick: () => setOverlayWindow('sound-engine') },
+      { id: 'winamp', label: t.winampApp, icon: <XPWinampIcon size={36} />, onClick: () => { setOverlayWindow(null); onOpenWinamp(); } },
+      { id: 'paint', label: t.paintApp, icon: <XPPaintIcon size={36} />, onClick: () => setOverlayWindow('paint') },
       { id: 'nda', label: t.ndaFile, icon: <XPZipArchiveIcon size={36} />, onClick: () => setOverlayWindow('nda') },
       { id: 'contacts', label: t.contactsFile, icon: <XPContactsIcon size={36} />, onClick: () => { setMiniBriefOpen(true); setOverlayWindow('contacts'); } },
       { id: 'upgrade', label: t.upgradeExe, icon: <XPUpgradeExeIcon size={36} />, highlight: true, onClick: onOpenUpgradeWizard },
@@ -405,6 +420,20 @@ export function MobileOS({
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      setOverlayMaximized(true);
+                      setOverlayWindow('about');
+                    }}
+                    aria-label={`Maximize ${t.aboutFile}`}
+                    className="xp-btn-control !w-[17px] !h-[17px]"
+                  >
+                    <svg viewBox="0 0 12 12" className="w-[9px] h-[9px]" aria-hidden="true">
+                      <rect x="1.5" y="1.8" width="9" height="8.4" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                      <line x1="1.5" y1="3" x2="10.5" y2="3" stroke="currentColor" strokeWidth="2" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setMiniAboutOpen(false)}
                     aria-label={`Close ${t.aboutFile}`}
                     className="xp-btn-control xp-btn-close !w-[17px] !h-[17px]"
@@ -435,17 +464,23 @@ export function MobileOS({
             </section>
           )}
 
-          {/* Miniature XP Window 2: C:\Портфолио_2027 */}
+          {/* Miniature XP Window 2: Видео (C:\Портфолио_2027\Видео) — open on startup */}
           {miniPortfolioOpen && (
-            <section aria-label={t.portfolioFolder} className="xp-window overflow-hidden">
+            <section
+              aria-label={lang === 'ru' ? 'Видео' : 'Video'}
+              data-testid="mobile-video-folder-window"
+              className="xp-window overflow-hidden"
+            >
               <div className="xp-titlebar h-[24px] px-2 flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => openPortfolioAt('root')}
+                  onClick={() => openPortfolioAt('video')}
                   className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer"
                 >
                   <XPFolderIcon size={14} />
-                  <h2 className="text-[11px] font-bold truncate">C:\{t.portfolioFolder}</h2>
+                  <h2 className="text-[11px] font-bold truncate">
+                    {lang === 'ru' ? 'Видео — Портфолио_2027' : 'Video — Portfolio_2027'}
+                  </h2>
                 </button>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
@@ -455,6 +490,17 @@ export function MobileOS({
                     className="xp-btn-control !w-[17px] !h-[17px]"
                   >
                     <Minus className="w-2.5 h-2.5 stroke-[2.8]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPortfolioAt('video')}
+                    aria-label={`Maximize ${t.portfolioFolder}`}
+                    className="xp-btn-control !w-[17px] !h-[17px]"
+                  >
+                    <svg viewBox="0 0 12 12" className="w-[9px] h-[9px]" aria-hidden="true">
+                      <rect x="1.5" y="1.8" width="9" height="8.4" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                      <line x1="1.5" y1="3" x2="10.5" y2="3" stroke="currentColor" strokeWidth="2" />
+                    </svg>
                   </button>
                   <button
                     type="button"
@@ -471,32 +517,32 @@ export function MobileOS({
               <div className="px-2 py-1 bg-[#ece9d8] border-b border-[#aca899] flex items-center gap-1.5 text-[10px]">
                 <span className="text-zinc-600">{lang === 'ru' ? 'Адрес:' : 'Address:'}</span>
                 <div className="flex-1 bg-white border border-[#7f9db9] px-1.5 py-0.5 font-mono text-[10px] truncate text-zinc-900">
-                  D:\RENDER_FARM\{t.portfolioFolder}
+                  D:\RENDER_FARM\{t.portfolioFolder}\{lang === 'ru' ? 'Видео' : 'Video'}
                 </div>
-              </div>
-
-              {/* 2-Folder Classic XP Grid: Видео & Аудио */}
-              <div className="p-3 bg-white grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => openPortfolioAt('video')}
-                  className="flex flex-col items-center text-center gap-1 p-2 rounded-[3px] border border-transparent hover:border-[#316ac5] hover:bg-[#eef4ff] cursor-pointer"
-                >
-                  <XPFolderIcon size={44} />
-                  <span className="text-[11px] font-normal text-zinc-900">
-                    {lang === 'ru' ? 'Видео' : 'Video'}
-                  </span>
-                </button>
                 <button
                   type="button"
                   onClick={() => openPortfolioAt('audio')}
-                  className="flex flex-col items-center text-center gap-1 p-2 rounded-[3px] border border-transparent hover:border-[#316ac5] hover:bg-[#eef4ff] cursor-pointer"
+                  className="xp-button px-1.5 py-0.5 text-[9.5px] shrink-0 cursor-pointer"
                 >
-                  <XPFolderIcon size={44} />
-                  <span className="text-[11px] font-normal text-zinc-900">
-                    {lang === 'ru' ? 'Аудио' : 'Audio'}
-                  </span>
+                  {lang === 'ru' ? 'Аудио' : 'Audio'}
                 </button>
+              </div>
+
+              {/* 7 Video Subfolders Grid ready to tap */}
+              <div className="p-2.5 bg-white grid grid-cols-3 gap-1.5">
+                {VIDEO_FOLDERS.map((folder) => (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    onClick={() => openPortfolioAt('video', folder.id)}
+                    className="flex flex-col items-center text-center gap-0.5 p-1.5 rounded-[3px] border border-transparent hover:border-[#316ac5] hover:bg-[#eef4ff] cursor-pointer"
+                  >
+                    <XPFolderIcon size={36} />
+                    <span className="text-[10px] font-normal text-zinc-900 leading-tight break-words">
+                      {folder.folderName[lang]}
+                    </span>
+                  </button>
+                ))}
               </div>
             </section>
           )}
@@ -594,21 +640,107 @@ export function MobileOS({
 
         {/* Full-Height Interactive XP Overlay Window when opening any icon or case */}
         {overlayWindow && (
-          <div className="fixed inset-x-2 top-8 bottom-11 z-40 flex flex-col">
+          <div
+            className={
+              overlayMaximized
+                ? 'fixed inset-x-0 top-7 bottom-9 z-40 flex flex-col'
+                : 'fixed inset-x-3 top-14 bottom-20 z-40 flex flex-col'
+            }
+          >
             <section
               aria-label={getOverlayTitle(overlayWindow)}
-              className="xp-window flex-1 min-h-0 flex flex-col overflow-hidden"
+              data-maximized={overlayMaximized ? 'true' : 'false'}
+              className={`xp-window flex-1 min-h-0 flex flex-col overflow-hidden ${
+                overlayMaximized ? '!rounded-none !border-x-0 !border-t-0' : ''
+              }`}
             >
-              <div className="xp-titlebar h-[28px] px-2 flex items-center justify-between gap-2 shrink-0">
+              <div
+                className={`xp-titlebar h-[28px] px-2 flex items-center justify-between gap-2 shrink-0 ${
+                  overlayMaximized ? '!rounded-none' : ''
+                }`}
+              >
                 <h2 className="text-[12px] font-bold truncate">{getOverlayTitle(overlayWindow)}</h2>
-                <button
-                  type="button"
-                  onClick={() => setOverlayWindow(null)}
-                  aria-label={t.close}
-                  className="xp-btn-control xp-btn-close"
-                >
-                  <X className="w-3 h-3 stroke-[2.8]" />
-                </button>
+                <div className="flex items-center gap-[2px] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (overlayWindow === 'about') setMiniAboutOpen(false);
+                      if (overlayWindow === 'portfolio') setMiniPortfolioOpen(false);
+                      setOverlayWindow(null);
+                    }}
+                    aria-label={`Minimize ${getOverlayTitle(overlayWindow)}`}
+                    title={t.minimize}
+                    className="xp-btn-control"
+                  >
+                    <Minus className="w-3 h-3 stroke-[2.8]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (overlayWindow === 'about') {
+                        setMiniAboutOpen(true);
+                        setOverlayWindow(null);
+                      } else if (overlayWindow === 'portfolio') {
+                        setMiniPortfolioOpen(true);
+                        setOverlayWindow(null);
+                      } else {
+                        setOverlayMaximized((prev) => !prev);
+                      }
+                    }}
+                    aria-label={`${overlayMaximized ? 'Restore' : 'Maximize'} ${getOverlayTitle(overlayWindow)}`}
+                    title={overlayMaximized ? (lang === 'ru' ? 'Восстановить' : 'Restore') : (lang === 'ru' ? 'Развернуть' : 'Maximize')}
+                    className="xp-btn-control"
+                  >
+                    {overlayMaximized ? (
+                      <svg viewBox="0 0 12 12" className="w-[11px] h-[11px]" aria-hidden="true">
+                        <path
+                          d="M3.5 1.5 H10.5 V7.5 H8.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.2"
+                          strokeLinejoin="miter"
+                        />
+                        <line x1="3.5" y1="2.5" x2="10.5" y2="2.5" stroke="currentColor" strokeWidth="1.6" />
+                        <rect
+                          x="1.5"
+                          y="4"
+                          width="6.8"
+                          height="6.2"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.2"
+                        />
+                        <line x1="1.5" y1="5" x2="8.3" y2="5" stroke="currentColor" strokeWidth="1.6" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 12 12" className="w-[11px] h-[11px]" aria-hidden="true">
+                        <rect
+                          x="1.5"
+                          y="1.8"
+                          width="9"
+                          height="8.4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.3"
+                        />
+                        <line x1="1.5" y1="3" x2="10.5" y2="3" stroke="currentColor" strokeWidth="2" />
+                      </svg>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (overlayWindow === 'about') setMiniAboutOpen(false);
+                      if (overlayWindow === 'portfolio') setMiniPortfolioOpen(false);
+                      setOverlayWindow(null);
+                    }}
+                    aria-label={`Close ${getOverlayTitle(overlayWindow)}`}
+                    title={t.close}
+                    className="xp-btn-control xp-btn-close"
+                  >
+                    <X className="w-3 h-3 stroke-[2.8]" />
+                  </button>
+                </div>
               </div>
 
               <div className="flex-1 min-h-0 overflow-y-auto bg-[#ece9d8] text-black">
@@ -635,6 +767,7 @@ export function MobileOS({
                     lang={lang}
                     theme="xp"
                     initialSection={portfolioSection}
+                    initialVideoFolderId={portfolioVideoFolderId}
                     onSelectCase={handleOpenCase}
                   />
                 )}
@@ -675,6 +808,11 @@ export function MobileOS({
                     <SoundEngineView lang={lang} />
                   </div>
                 )}
+                {overlayWindow === 'paint' && (
+                  <div className="h-full">
+                    <XPPaintView lang={lang} />
+                  </div>
+                )}
               </div>
             </section>
           </div>
@@ -696,8 +834,9 @@ export function MobileOS({
               {[
                 { label: t.myComputer, icon: <XPMyComputerIcon size={18} />, action: () => setOverlayWindow('my-computer') },
                 { label: t.aboutFile, icon: <XPNotepadIcon size={18} />, action: () => setOverlayWindow('about') },
-                { label: t.portfolioFolder, icon: <XPFolderIcon size={18} />, action: () => openPortfolioAt('root') },
-                { label: t.winampApp, icon: <XPWinampIcon size={18} />, action: () => setOverlayWindow('sound-engine') },
+                { label: t.portfolioFolder, icon: <XPFolderIcon size={18} />, action: () => openPortfolioAt('video') },
+                { label: t.winampApp, icon: <XPWinampIcon size={18} />, action: () => { setOverlayWindow(null); onOpenWinamp(); } },
+                { label: t.paintApp, icon: <XPPaintIcon size={18} />, action: () => setOverlayWindow('paint') },
                 { label: t.ndaFile, icon: <XPZipArchiveIcon size={18} />, action: () => setOverlayWindow('nda') },
                 { label: t.contactsFile, icon: <XPContactsIcon size={18} />, action: () => setOverlayWindow('contacts') },
               ].map((entry) => (
@@ -731,8 +870,8 @@ export function MobileOS({
           </div>
         )}
 
-        {/* Authentic Windows XP Bottom Taskbar (36px) */}
-        <footer className="relative z-30 h-9 xp-taskbar flex items-center justify-between gap-1 shrink-0 select-none">
+        {/* Authentic Windows XP Bottom Taskbar (36px, z-80 so Winamp can always be minimized/restored) */}
+        <footer className="relative z-[80] h-9 xp-taskbar flex items-center justify-between gap-1 shrink-0 select-none">
           <div className="flex items-center gap-1 h-full min-w-0 flex-1 overflow-hidden">
             <button
               type="button"
@@ -761,11 +900,11 @@ export function MobileOS({
                     setOverlayWindow(null);
                   }}
                   className={`h-[24px] px-1.5 rounded-[3px] text-[10px] text-white flex items-center gap-1 shrink-0 cursor-pointer ${
-                    !overlayWindow ? 'xp-task-btn-active font-bold' : 'xp-task-btn'
+                    !overlayWindow && !winampOpen ? 'xp-task-btn-active font-bold' : 'xp-task-btn'
                   }`}
                 >
                   <XPNotepadIcon size={13} />
-                  <span className="truncate max-w-[68px]">{t.aboutFile}</span>
+                  <span className="truncate max-w-[60px]">{t.aboutFile}</span>
                 </button>
               )}
               {miniPortfolioOpen && (
@@ -778,9 +917,23 @@ export function MobileOS({
                   className="h-[24px] px-1.5 rounded-[3px] text-[10px] text-white xp-task-btn flex items-center gap-1 shrink-0 cursor-pointer"
                 >
                   <XPFolderIcon size={13} />
-                  <span className="truncate max-w-[74px]">{t.portfolioFolder}</span>
+                  <span className="truncate max-w-[56px]">{lang === 'ru' ? 'Видео' : 'Video'}</span>
                 </button>
               )}
+              <button
+                type="button"
+                data-testid="mobile-taskbar-winamp"
+                onClick={() => {
+                  setOverlayWindow(null);
+                  onToggleWinamp();
+                }}
+                className={`h-[24px] px-1.5 rounded-[3px] text-[10px] text-white flex items-center gap-1 shrink-0 cursor-pointer ${
+                  winampOpen ? 'xp-task-btn-active font-bold' : 'xp-task-btn'
+                }`}
+              >
+                <XPWinampIcon size={13} />
+                <span>Winamp</span>
+              </button>
             </div>
           </div>
 
@@ -956,21 +1109,57 @@ export function MobileOS({
 
       {/* AI OS Overlay Glass Window */}
       {overlayWindow && (
-        <div className="fixed inset-x-2 top-11 bottom-14 z-40 flex flex-col">
+        <div
+          className={
+            overlayMaximized
+              ? 'fixed inset-x-0 top-9 bottom-12 z-40 flex flex-col'
+              : 'fixed inset-x-2 top-12 bottom-16 z-40 flex flex-col'
+          }
+        >
           <section
             aria-label={getOverlayTitle(overlayWindow)}
-            className="aios-glass rounded-2xl flex-1 min-h-0 flex flex-col overflow-hidden"
+            data-maximized={overlayMaximized ? 'true' : 'false'}
+            className={`aios-glass flex-1 min-h-0 flex flex-col overflow-hidden ${
+              overlayMaximized ? 'rounded-none' : 'rounded-2xl'
+            }`}
           >
-            <div className="h-10 px-3.5 border-b border-white/[0.08] bg-white/[0.03] flex items-center justify-between shrink-0">
+            <div className="h-10 px-3.5 border-b border-white/[0.08] bg-white/[0.03] flex items-center justify-between gap-2 shrink-0">
               <h2 className="text-xs font-semibold text-white truncate">{getOverlayTitle(overlayWindow)}</h2>
-              <button
-                type="button"
-                onClick={() => setOverlayWindow(null)}
-                aria-label={t.close}
-                className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setOverlayWindow(null)}
+                  aria-label={`Minimize ${getOverlayTitle(overlayWindow)}`}
+                  className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOverlayMaximized((prev) => !prev)}
+                  aria-label={`${overlayMaximized ? 'Restore' : 'Maximize'} ${getOverlayTitle(overlayWindow)}`}
+                  className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+                >
+                  {overlayMaximized ? (
+                    <svg viewBox="0 0 12 12" className="w-3 h-3" aria-hidden="true">
+                      <path d="M3.5 1.5 H10.5 V7.5 H8.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                      <rect x="1.5" y="4" width="6.8" height="6.2" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 12 12" className="w-3 h-3" aria-hidden="true">
+                      <rect x="1.5" y="1.8" width="9" height="8.4" fill="none" stroke="currentColor" strokeWidth="1.3" />
+                    </svg>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOverlayWindow(null)}
+                  aria-label={t.close}
+                  className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-red-500/25 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto aios-scroll">
               {overlayWindow === 'about' && (

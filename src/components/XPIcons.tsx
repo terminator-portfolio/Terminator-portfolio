@@ -163,3 +163,77 @@ export function XPWindowsMediaPlayerIcon({ size = 18, className = '' }: IconProp
     </svg>
   );
 }
+
+/** Authentic Windows XP video file icon (.mp4 / .wmv): crisp XP document page with film frame + WMP9 orb */
+export function XPVideoFileIcon({ size = 48, className = '' }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      className={`shrink-0 select-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)] ${className}`}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="xpDocPaper" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="72%" stopColor="#f1f5fb" />
+          <stop offset="100%" stopColor="#d7e2f2" />
+        </linearGradient>
+        <linearGradient id="xpDocFold" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#c5d4ea" />
+          <stop offset="100%" stopColor="#ffffff" />
+        </linearGradient>
+        <radialGradient id="xpWmpFileOrb" cx="38%" cy="32%" r="65%">
+          <stop offset="0%" stopColor="#9edbff" />
+          <stop offset="55%" stopColor="#1b6be0" />
+          <stop offset="100%" stopColor="#0a2c7a" />
+        </radialGradient>
+      </defs>
+      {/* Classic Windows XP white document sheet with folded corner */}
+      <path
+        d="M8 4 H30 L40 14 V44 H8 Z"
+        fill="url(#xpDocPaper)"
+        stroke="#6d86aa"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      {/* Subtle top-left gloss */}
+      <path d="M9.5 5.5 H29.5 V15 H38.5 V42.5 H9.5 Z" fill="none" stroke="#ffffff" strokeWidth="1" opacity="0.85" />
+      {/* Folded top-right page dog-ear */}
+      <path d="M30 4 L40 14 H30 Z" fill="url(#xpDocFold)" stroke="#6d86aa" strokeWidth="1.2" strokeLinejoin="round" />
+
+      {/* Dark metallic filmstrip header inside the file sheet */}
+      <rect x="11.5" y="12.5" width="16" height="4" rx="0.6" fill="#2b3d59" />
+      <rect x="13" y="13.5" width="2.2" height="2" fill="#dce8f8" />
+      <rect x="16.8" y="13.5" width="2.2" height="2" fill="#dce8f8" />
+      <rect x="20.6" y="13.5" width="2.2" height="2" fill="#dce8f8" />
+      <rect x="24.4" y="13.5" width="2" height="2" fill="#dce8f8" />
+
+      {/* Classic Windows Media Player 9 colorful badge centered on the file */}
+      <g transform="translate(24, 29)">
+        <path d="M0 -11 A11 11 0 0 1 11 0 L7.6 0 A7.6 7.6 0 0 0 0 -7.6 Z" fill="#22c55e" />
+        <path d="M11 0 A11 11 0 0 1 0 11 L0 7.6 A7.6 7.6 0 0 0 7.6 0 Z" fill="#facc15" />
+        <path d="M0 11 A11 11 0 0 1 -11 0 L-7.6 0 A7.6 7.6 0 0 0 0 7.6 Z" fill="#3b82f6" />
+        <path d="M-11 0 A11 11 0 0 1 0 -11 L0 -7.6 A7.6 7.6 0 0 0 -7.6 0 Z" fill="#ef4444" />
+        <circle cx="0" cy="0" r="7.8" fill="url(#xpWmpFileOrb)" stroke="#0f255c" strokeWidth="0.9" />
+        <ellipse cx="-2" cy="-3.2" rx="3.4" ry="1.8" fill="#ffffff" opacity="0.35" />
+        <polygon points="-2.2,-3.8 4.4,0 -2.2,3.8" fill="#ffffff" />
+      </g>
+    </svg>
+  );
+}
+
+/** Authentic Windows XP Paint (mspaint.exe) icon from user attachment */
+export function XPPaintIcon({ size = 44, className = '' }: IconProps) {
+  return (
+    <XPAssetIcon
+      src="./assets/xp-icons/paint_custom.png"
+      alt="Paint"
+      size={size}
+      className={className}
+    />
+  );
+}
+
+
