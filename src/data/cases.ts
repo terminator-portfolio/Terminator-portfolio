@@ -475,35 +475,165 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
     },
     items: [
       {
-        id: 'video-digital-avatars-host',
-        filename: 'DIGITAL_AVATAR_HOST.mp4',
+        id: 'video-avatar-01',
+        filename: 'Цифровой_аватар_01.mp4',
         fileType: 'video',
         briefModuleId: 'avatars',
         title: {
-          ru: 'Цифровые аватары и двойники спикеров',
-          en: 'Photorealistic Digital Avatars & Brand Twins',
+          ru: 'Цифровой аватар — Спикер #01',
+          en: 'Digital Avatar — Brand Host #01',
         },
         category: {
           ru: 'Цифровые аватары',
           en: 'Digital Avatars',
         },
         description: {
-          ru: 'Реалистичные цифровые амбассадоры и клоны основателей для регулярного видеомаркетинга, курсов и мультиязычной локализации с сохранением голоса.',
-          en: 'Photorealistic brand spokespeople and founder digital twins for ongoing video marketing, courses, and voice-preserved localization.',
+          ru: 'Реалистичный цифровой спикер с естественной мимикой, синхронизацией губ и студийным светом для видеомаркетинга и презентаций бренда.',
+          en: 'Photorealistic digital spokesperson with natural facial expressions, accurate lip-sync, and studio lighting for brand videos.',
         },
         task: {
-          ru: 'Масштабировать присутствие спикера в видеоконтенте и выпускать ролики на разных языках без повторных студийных съёмок.',
-          en: 'Scale executive video presence and publish in multiple languages without booking repeat studio shoots.',
+          ru: 'Создать узнаваемого цифрового амбассадора для регулярного выпуска роликов без затрат на съёмочную площадку.',
+          en: 'Build a consistent digital brand ambassador for ongoing video releases without studio shoots.',
         },
-        stack: ['HeyGen / Custom LoRA', 'ElevenLabs Voice Clone', 'SyncLabs', 'DaVinci Resolve'],
+        stack: ['HeyGen / Custom LoRA', 'ElevenLabs Voice Clone', 'SyncLabs', 'CapCut'],
         duration: {
           ru: '3–7 дней',
           en: '3–7 days',
         },
-        previewImage: './src/assets/images/case_digital_avatars_1798007082719.jpg',
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/17c9a6fa-7f01-44df-bc3d-599f545a4b20/poster_lg/01a2ac7b-7a1a-7a3f-9768-ee23eff121d4.jpg',
         visualType: 'image',
         gradient: 'from-stone-900 via-zinc-900 to-neutral-950',
-        videoUrl: '',
+        videoUrl: 'https://kinescope.io/hJ7tRDtSMPrrbbyy2ZkLfz',
+      },
+      {
+        id: 'video-avatar-02',
+        filename: 'Цифровой_аватар_02.mp4',
+        fileType: 'video',
+        briefModuleId: 'avatars',
+        title: {
+          ru: 'Цифровой аватар — Спикер #02',
+          en: 'Digital Avatar — Brand Host #02',
+        },
+        category: {
+          ru: 'Цифровые аватары',
+          en: 'Digital Avatars',
+        },
+        description: {
+          ru: 'Цифровой двойник спикера с живой жестикуляцией и чистым студийным голосом для обучающих модулей, анонсов и корпоративных каналов.',
+          en: 'Digital twin host with lifelike gestures and studio voice synthesis for training modules, announcements, and corporate media.',
+        },
+        task: {
+          ru: 'Масштабировать выпуск экспертного видеоконтента и обновлять сценарии за часы вместо недель съёмок.',
+          en: 'Scale executive video output and iterate scripts in hours instead of booking repeat studio sessions.',
+        },
+        stack: ['HeyGen / Custom LoRA', 'ElevenLabs Voice Clone', 'SyncLabs', 'CapCut'],
+        duration: {
+          ru: '3–7 дней',
+          en: '3–7 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/518ccc16-daee-4a23-bcde-d50c10b843fc/poster_lg/01a2ac7d-e5f4-7aea-9648-af033478ac1a.jpg',
+        visualType: 'image',
+        gradient: 'from-stone-900 via-zinc-900 to-neutral-950',
+        videoUrl: 'https://kinescope.io/go8Tkg7HYAn1Fqw6UHymMx',
+      },
+      {
+        id: 'video-avatar-host-01',
+        filename: 'Ведущая_01.mp4',
+        fileType: 'video',
+        briefModuleId: 'avatars',
+        title: {
+          ru: 'AI-ведущая — Выпуск #01',
+          en: 'AI Virtual Presenter — Episode #01',
+        },
+        category: {
+          ru: 'Цифровые аватары',
+          en: 'Digital Avatars',
+        },
+        description: {
+          ru: 'Виртуальная ведущая в формате новостей и обзоров с точной артикуляцией, интонациями и студийной композицией кадра.',
+          en: 'Virtual studio presenter crafted for news briefings and product updates with crisp articulation and broadcast framing.',
+        },
+        task: {
+          ru: 'Запустить регулярную рубрику с постоянной ведущей и быстрым озвучиванием новых текстов под ключ.',
+          en: 'Launch a recurring presenter-led series with rapid script-to-video turnaround.',
+        },
+        stack: ['HeyGen', 'Kling / OmniFlash', 'ElevenLabs', 'CapCut'],
+        duration: {
+          ru: '3–6 дней',
+          en: '3–6 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/bc752ea9-4678-46a2-8367-e5ded58637b5/poster_lg/01a2ac75-6e55-7c77-94f3-68c523177bfa.jpg',
+        visualType: 'image',
+        gradient: 'from-slate-900 via-zinc-900 to-neutral-950',
+        videoUrl: 'https://kinescope.io/8tfv6sq9yYjGD42pwxMAa7',
+      },
+      {
+        id: 'video-avatar-host-02',
+        filename: 'Ведущая_02.mp4',
+        fileType: 'video',
+        briefModuleId: 'avatars',
+        title: {
+          ru: 'AI-ведущая — Выпуск #02',
+          en: 'AI Virtual Presenter — Episode #02',
+        },
+        category: {
+          ru: 'Цифровые аватары',
+          en: 'Digital Avatars',
+        },
+        description: {
+          ru: 'Второй выпуск с AI-ведущей — сохранение единого образа персонажа, естественная подача текста и чистая дикция.',
+          en: 'Second episode featuring consistent character identity, natural cadence, and broadcast-ready delivery.',
+        },
+        task: {
+          ru: 'Подтвердить консистентность цифрового образа ведущей в серии роликов с разными сценариями.',
+          en: 'Maintain seamless presenter continuity across multi-episode scripts and announcements.',
+        },
+        stack: ['HeyGen', 'Kling / OmniFlash', 'ElevenLabs', 'CapCut'],
+        duration: {
+          ru: '3–6 дней',
+          en: '3–6 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/f84e0633-e94d-45d9-918d-2e9277b47813/poster_lg/01a2ac75-58f4-7e9c-87be-f91c8d99c1f7.jpg',
+        visualType: 'image',
+        gradient: 'from-slate-900 via-zinc-900 to-neutral-950',
+        videoUrl: 'https://kinescope.io/0Ej2rXYdmDorhcUGdypEj8',
+      },
+      {
+        id: 'video-avatar-vertical-full',
+        filename: 'Аватар_Вертикальный.mp4',
+        fileType: 'video',
+        briefModuleId: 'avatars',
+        title: {
+          ru: 'Цифровой аватар — Вертикальный формат 9:16',
+          en: 'Digital Avatar — Vertical 9:16 Reel',
+        },
+        category: {
+          ru: 'Цифровые аватары',
+          en: 'Digital Avatars',
+        },
+        description: {
+          ru: 'Вертикальный ролик 9:16 с цифровым аватаром для Reels, Shorts и TikTok — плотная динамика речи, естественная мимика и готовность к трафику.',
+          en: 'Vertical 9:16 digital avatar video tailored for Reels, Shorts, and TikTok with engaging pacing and lifelike facial motion.',
+        },
+        task: {
+          ru: 'Адаптировать формат цифрового спикера под вертикальные площадки и короткие конверсионные видео.',
+          en: 'Adapt a digital spokesperson format specifically for high-retention vertical social feeds.',
+        },
+        stack: ['HeyGen', 'ElevenLabs Voice Clone', 'ComfyUI', 'CapCut'],
+        duration: {
+          ru: '2–5 дней',
+          en: '2–5 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/5ed01a9b-513b-49e8-8460-8ba9244532c0/poster_lg/01a2ac74-7084-7bd2-8622-e1a2d872488f.jpg',
+        visualType: 'image',
+        gradient: 'from-stone-900 via-zinc-900 to-neutral-950',
+        videoUrl: 'https://kinescope.io/dW1MoFLbjDB1nKWZLiSCxa',
+        aspectRatio: '9:16',
       },
     ],
   },

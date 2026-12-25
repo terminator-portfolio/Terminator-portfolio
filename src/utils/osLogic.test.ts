@@ -102,7 +102,7 @@ test('searchCommands filters across windows, all 8 cases, and system actions', (
   assert.ok(downgradeResults.some((item) => item.action === 'downgrade-xp'));
 });
 
-test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ролик для ТЦ and 17 real Kinescope videos', () => {
+test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ролик для ТЦ and 22 real Kinescope videos', () => {
   assert.equal(VIDEO_FOLDERS.length, 7);
   const ruNames = VIDEO_FOLDERS.map((f) => f.folderName.ru);
   assert.deepEqual(ruNames, [
@@ -117,6 +117,18 @@ test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ро�
   const byId = Object.fromEntries(VIDEO_FOLDERS.map((f) => [f.id, f.items]));
   assert.equal(byId['corporate-video'].length, 2);
   assert.equal(byId['mall-billboard'].length, 3);
+  assert.equal(byId['digital-avatars'].length, 5);
+  assert.deepEqual(
+    byId['digital-avatars'].map((item) => item.videoUrl),
+    [
+      'https://kinescope.io/hJ7tRDtSMPrrbbyy2ZkLfz',
+      'https://kinescope.io/go8Tkg7HYAn1Fqw6UHymMx',
+      'https://kinescope.io/8tfv6sq9yYjGD42pwxMAa7',
+      'https://kinescope.io/0Ej2rXYdmDorhcUGdypEj8',
+      'https://kinescope.io/dW1MoFLbjDB1nKWZLiSCxa',
+    ]
+  );
+  assert.equal(byId['digital-avatars'][4].aspectRatio, '9:16');
   assert.equal(byId['music-video'].length, 2);
   assert.equal(byId['motion-design'].length, 2);
   assert.deepEqual(
@@ -129,12 +141,12 @@ test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ро�
   const kinescopeCases = VIDEO_FOLDERS.flatMap((f) => f.items).filter((item) =>
     Boolean(getKinescopeEmbedUrl(item.videoUrl))
   );
-  assert.equal(kinescopeCases.length, 17);
+  assert.equal(kinescopeCases.length, 22);
 
   const portraitCases = kinescopeCases.filter(
     (item) => item.aspectRatio === '9:16' || item.aspectRatio === '3:4'
   );
-  assert.equal(portraitCases.length, 8);
+  assert.equal(portraitCases.length, 9);
 });
 
 test('getKinescopeEmbedUrl converts watch and embed links cleanly and rejects non-Kinescope URLs', () => {

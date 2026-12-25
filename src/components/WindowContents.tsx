@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -536,7 +536,17 @@ export function PortfolioExplorerView({
                     >
                       <XPVideoFileIcon size={48} />
                       <span className="text-[11px] font-normal text-zinc-900 group-hover:text-[#0b3c91] group-focus:bg-[#316ac5] group-focus:text-white leading-snug break-words px-1 py-0.5 rounded-[2px] w-full">
-                        {item.filename}
+                        {item.filename.split('_').map((part, idx, arr) => (
+                          <Fragment key={idx}>
+                            {part}
+                            {idx < arr.length - 1 && (
+                              <>
+                                _
+                                <wbr />
+                              </>
+                            )}
+                          </Fragment>
+                        ))}
                       </span>
                     </button>
                   ))}
