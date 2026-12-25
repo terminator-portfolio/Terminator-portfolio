@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -20,8 +21,12 @@ import {
 import { ALL_VIDEO_FOLDER_CASES, PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
 import { Lang } from '../data/config';
 import {
+  computeContainedVideoBox,
   computeProgressPercent,
   computeTargetSeconds,
+  detectTouchViewport,
+  getKinescopeUiConfig,
+  getVideoAspectConfig,
   KinescopePlayer,
   loadKinescopeIframeApi,
 } from '../utils/kinescopeApi';
@@ -32,6 +37,8 @@ interface CasePreviewPlayerProps {
   lang: Lang;
   theme: 'xp' | 'aios';
   onSelectCase?: (item: PortfolioCase) => void;
+  onBackToFolder?: () => void;
+  parentFolderName?: string;
 }
 
 /** Iconic Windows Media Player 9 metallic filmstrip + musical note emblem (from right Now Playing pane) */
@@ -104,7 +111,14 @@ function WmpWindowsFlag() {
   );
 }
 
-export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CasePreviewPlayerProps) {
+export function CasePreviewPlayer({
+  caseItem,
+  lang,
+  theme,
+  onSelectCase,
+  onBackToFolder,
+  parentFolderName,
+}: CasePreviewPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -113,28 +127,42 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   const [volume, setVolume] = useState(80);
   const [muted, setMuted] = useState(false);
   const [autoMutedNotice, setAutoMutedNotice] = useState(false);
+  const [needsDirectTapForAudio, setNeedsDirectTapForAudio] = useState(false);
+  const [isTouchViewport] = useState(() => detectTouchViewport());
   const [kinescopeReady, setKinescopeReady] = useState(false);
   const [kinescopeFallback, setKinescopeFallback] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const aspectConfig = getVideoAspectConfig(caseItem.aspectRatio);
+  const isPortrait = aspectConfig.isPortrait;
+
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showPlaylistPane, setShowPlaylistPane] = useState(true);
+  const [fsStageSize, setFsStageSize] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? Math.max(240, window.innerHeight - 136) : 720,
+  }));
+  const [showPlaylistPane, setShowPlaylistPane] = useState(!aspectConfig.isPortrait);
   const [activeNavTab, setActiveNavTab] = useState<'now-playing' | 'library'>('now-playing');
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fullscreenContainerRef = useRef<HTMLDivElement | null>(null);
+  const fsStageRef = useRef<HTMLDivElement | null>(null);
   const inlineKinescopeHostRef = useRef<HTMLDivElement | null>(null);
   const fsKinescopeHostRef = useRef<HTMLDivElement | null>(null);
   const kinescopePlayerRef = useRef<KinescopePlayer | null>(null);
+  const enteredNativeFsRef = useRef(false);
 
   const isSeekingRef = useRef(false);
+  const isPlayingRef = useRef(false);
   const durationRef = useRef(0);
   const currentTimeRef = useRef(0);
   const volumeRef = useRef(volume);
   const mutedRef = useRef(muted);
   const resumeStateRef = useRef<{ time: number; shouldPlay: boolean } | null>(null);
 
+  isPlayingRef.current = isPlaying;
   volumeRef.current = volume;
   mutedRef.current = muted;
+  const kinescopeUiConfig = getKinescopeUiConfig(isTouchViewport);
 
   const kinescopeEmbedUrl = getKinescopeEmbedUrl(caseItem.videoUrl);
   const hasRealVideo = Boolean(
@@ -155,7 +183,9 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     setKinescopeReady(false);
     setKinescopeFallback(false);
     setAutoMutedNotice(false);
-  }, [caseItem.id, hasRealVideo, kinescopeEmbedUrl]);
+    setNeedsDirectTapForAudio(false);
+    setShowPlaylistPane(!getVideoAspectConfig(caseItem.aspectRatio).isPortrait);
+  }, [caseItem.id, caseItem.aspectRatio, hasRealVideo, kinescopeEmbedUrl]);
 
   // Mount & synchronize official Kinescope Iframe Player API with Windows Media Player 9 controls
   useEffect(() => {
@@ -172,9 +202,11 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     setKinescopeFallback(false);
     setIsBuffering(true);
 
-    // Imperative mount child so Kinescope replacing the node with <iframe> never breaks React
+    // Imperative mount child locked inside aspect-ratio container so Kinescope never overflows
     host.innerHTML = '';
     const mountEl = document.createElement('div');
+    mountEl.style.position = 'absolute';
+    mountEl.style.inset = '0';
     mountEl.style.width = '100%';
     mountEl.style.height = '100%';
     host.appendChild(mountEl);
@@ -186,6 +218,7 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
         const factory = await loadKinescopeIframeApi();
         if (disposed) return;
 
+        const uiCfg = getKinescopeUiConfig(isTouchViewport);
         const player = await factory.create(mountEl, {
           url: kinescopeEmbedUrl,
           size: { width: '100%', height: '100%' },
@@ -194,8 +227,8 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
             playsInline: true,
           },
           ui: {
-            controls: false,
-            mainPlayButton: false,
+            controls: uiCfg.controls,
+            mainPlayButton: uiCfg.mainPlayButton,
           },
         });
 
@@ -289,12 +322,17 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
           }
           if (typeof ev?.data?.muted === 'boolean') {
             setMuted(ev.data.muted);
-            if (!ev.data.muted) setAutoMutedNotice(false);
+            if (!ev.data.muted) {
+              setAutoMutedNotice(false);
+              setNeedsDirectTapForAudio(false);
+            }
           }
         });
 
+        let initStarted = false;
         const initializePlayback = async () => {
-          if (disposed) return;
+          if (disposed || initStarted) return;
+          initStarted = true;
           setKinescopeReady(true);
 
           try {
@@ -470,17 +508,38 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   const togglePlay = () => {
     if (kinescopeEmbedUrl && kinescopePlayerRef.current) {
       const kp = kinescopePlayerRef.current;
-      if (isPlaying) {
+      if (isPlayingRef.current) {
         setIsPlaying(false);
         kp.pause().catch(() => {});
       } else {
         setIsPlaying(true);
-        if (autoMutedNotice && mutedRef.current) {
-          kp.unmute().catch(() => {});
-          setMuted(false);
-          setAutoMutedNotice(false);
-        }
-        kp.play().catch(() => setIsPlaying(false));
+        (async () => {
+          try {
+            // Only auto-unmute via parent postMessage when not blocked by mobile gesture policy
+            if (autoMutedNotice && mutedRef.current && !isTouchViewport) {
+              await kp.setVolume(Math.max(0.1, Math.min(1, volumeRef.current / 100)));
+              await kp.unmute();
+              setMuted(false);
+              setAutoMutedNotice(false);
+            }
+            await kp.play();
+            setIsPlaying(true);
+            setNeedsDirectTapForAudio(false);
+          } catch {
+            // Mobile Safari / Chrome reject unmuted cross-origin postMessage play until the user
+            // taps directly inside the video iframe. Fall back to muted playback so Play never freezes!
+            try {
+              await kp.mute();
+              setMuted(true);
+              setNeedsDirectTapForAudio(true);
+              await kp.play();
+              setIsPlaying(true);
+            } catch {
+              setIsPlaying(false);
+              setNeedsDirectTapForAudio(true);
+            }
+          }
+        })();
       }
       return;
     }
@@ -547,18 +606,43 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
   };
 
   const handleToggleMute = () => {
-    const nextMuted = !muted;
+    const nextMuted = !mutedRef.current;
+    const wasPlaying = isPlayingRef.current;
     setMuted(nextMuted);
     if (!nextMuted) setAutoMutedNotice(false);
 
     if (kinescopeEmbedUrl && kinescopePlayerRef.current) {
+      const kp = kinescopePlayerRef.current;
       if (nextMuted) {
-        kinescopePlayerRef.current.mute().catch(() => {});
+        setNeedsDirectTapForAudio(false);
+        kp.mute().catch(() => {});
       } else {
-        kinescopePlayerRef.current.unmute().catch(() => {});
-        kinescopePlayerRef.current
-          .setVolume(Math.max(0.1, Math.min(1, volumeRef.current / 100)))
-          .catch(() => {});
+        (async () => {
+          try {
+            await kp.setVolume(Math.max(0.1, Math.min(1, volumeRef.current / 100)));
+            await kp.unmute();
+            setNeedsDirectTapForAudio(false);
+            // If browser auto-paused when unmuting via postMessage, immediately resume playback
+            if (wasPlaying) {
+              await kp.play();
+              setIsPlaying(true);
+            }
+          } catch {
+            // Mobile Safari / Chrome require a direct tap inside the video iframe to unlock sound;
+            // keep the video playing instead of pausing/freezing, and prompt direct tap on the video.
+            setNeedsDirectTapForAudio(true);
+            try {
+              await kp.mute();
+              setMuted(true);
+              if (wasPlaying) {
+                await kp.play();
+                setIsPlaying(true);
+              }
+            } catch {
+              // Ignore
+            }
+          }
+        })();
       }
     }
   };
@@ -597,31 +681,92 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     onSelectCase(activePlaylist[nextIdx]);
   };
 
+  // Measure fullscreen video stage reliably via ResizeObserver (avoids WebKit container-query collapse)
+  useEffect(() => {
+    if (!isFullscreen) return;
+
+    const measure = () => {
+      const el = fsStageRef.current;
+      if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+        setFsStageSize({ width: el.clientWidth, height: el.clientHeight });
+      } else {
+        setFsStageSize({
+          width: window.innerWidth,
+          height: Math.max(240, window.innerHeight - 136),
+        });
+      }
+    };
+
+    measure();
+    const rafId = window.requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && fsStageRef.current) {
+      ro = new ResizeObserver(measure);
+      ro.observe(fsStageRef.current);
+    }
+
+    const onFsChange = () => {
+      if (enteredNativeFsRef.current && !document.fullscreenElement) {
+        enteredNativeFsRef.current = false;
+        resumeStateRef.current = {
+          time: currentTimeRef.current,
+          shouldPlay: isPlayingRef.current,
+        };
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', measure);
+      document.removeEventListener('fullscreenchange', onFsChange);
+      ro?.disconnect();
+    };
+  }, [isFullscreen]);
+
   const enterFullscreen = () => {
     resumeStateRef.current = {
       time: currentTimeRef.current,
-      shouldPlay: isPlaying,
+      shouldPlay: isPlayingRef.current,
     };
-    setIsFullscreen(true);
-    window.requestAnimationFrame(() => {
-      try {
-        const el = fullscreenContainerRef.current;
-        if (el && typeof el.requestFullscreen === 'function') {
-          el.requestFullscreen().catch(() => {
-            // Iframe fallback: fixed inset-0 z-[9999] portal already fills viewport cleanly
-          });
-        }
-      } catch {
-        // Ignore if native Fullscreen API is restricted by iframe policy
-      }
+    enteredNativeFsRef.current = false;
+    setFsStageSize({
+      width: window.innerWidth,
+      height: Math.max(240, window.innerHeight - 136),
     });
+    setIsFullscreen(true);
+
+    // On mobile/touch or vertical 9:16/3:4 videos, our fixed 100dvh portal fills the entire
+    // viewport reliably without triggering native requestFullscreen orientation kick-outs.
+    if (!isTouchViewport && !isPortrait) {
+      window.requestAnimationFrame(() => {
+        try {
+          const el = fullscreenContainerRef.current;
+          if (el && typeof el.requestFullscreen === 'function') {
+            el.requestFullscreen()
+              .then(() => {
+                enteredNativeFsRef.current = true;
+              })
+              .catch(() => {
+                enteredNativeFsRef.current = false;
+              });
+          }
+        } catch {
+          enteredNativeFsRef.current = false;
+        }
+      });
+    }
   };
 
   const exitFullscreen = () => {
     resumeStateRef.current = {
       time: currentTimeRef.current,
-      shouldPlay: isPlaying,
+      shouldPlay: isPlayingRef.current,
     };
+    enteredNativeFsRef.current = false;
     try {
       if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
         document.exitFullscreen().catch(() => {});
@@ -641,88 +786,140 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  const inlineFrameClass =
+    aspectConfig.aspectRatio === '9:16'
+      ? 'relative h-[min(54dvh,450px)] aspect-[9/16] max-w-full overflow-hidden bg-black select-none'
+      : aspectConfig.aspectRatio === '3:4'
+        ? 'relative h-[min(50dvh,430px)] aspect-[3/4] max-w-full overflow-hidden bg-black select-none'
+        : 'relative w-full aspect-video overflow-hidden bg-black select-none';
+
+  const fsBox = computeContainedVideoBox(
+    fsStageSize.width,
+    fsStageSize.height,
+    aspectConfig.aspectRatio
+  );
+
   const renderVideoSurface = (inFullscreen: boolean) => {
+    const stageWrapperClass = inFullscreen
+      ? 'relative flex-1 min-h-0 w-full bg-black flex items-center justify-center overflow-hidden'
+      : isPortrait
+        ? 'w-full bg-black flex items-center justify-center overflow-hidden py-1'
+        : 'w-full bg-black overflow-hidden';
+
+    const innerFrameClass = inFullscreen
+      ? isPortrait
+        ? 'relative overflow-hidden bg-black select-none shrink-0'
+        : 'relative w-full h-full overflow-hidden bg-black select-none'
+      : inlineFrameClass;
+
+    const innerFrameStyle =
+      inFullscreen && isPortrait ? { width: `${fsBox.width}px`, height: `${fsBox.height}px` } : undefined;
+
     if (kinescopeEmbedUrl) {
       if (kinescopeFallback) {
         return (
-          <div
-            className={`relative w-full overflow-hidden bg-black ${
-              inFullscreen ? 'flex-1 min-h-0 flex items-center justify-center' : 'aspect-video'
-            }`}
-          >
-            <iframe
-              key={`${caseItem.id}-${inFullscreen ? 'fs' : 'inline'}-fallback`}
-              src={`${kinescopeEmbedUrl}?autoplay=1`}
-              title={caseItem.title[lang]}
-              allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;"
-              className="w-full h-full border-0 bg-black"
-            />
+          <div ref={inFullscreen ? fsStageRef : undefined} className={stageWrapperClass}>
+            <div
+              data-testid={inFullscreen ? 'wmp-kinescope-fs-surface' : 'wmp-kinescope-surface'}
+              data-aspect-ratio={aspectConfig.aspectRatio}
+              data-orientation={isPortrait ? 'portrait' : 'landscape'}
+              style={innerFrameStyle}
+              className={innerFrameClass}
+            >
+              <iframe
+                key={`${caseItem.id}-${inFullscreen ? 'fs' : 'inline'}-fallback`}
+                src={`${kinescopeEmbedUrl}?autoplay=1`}
+                title={caseItem.title[lang]}
+                allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;"
+                className="absolute inset-0 w-full h-full border-0 bg-black"
+              />
+            </div>
           </div>
         );
       }
 
       return (
-        <div
-          data-testid={inFullscreen ? 'wmp-kinescope-fs-surface' : 'wmp-kinescope-surface'}
-          className={`relative w-full overflow-hidden bg-black select-none ${
-            inFullscreen ? 'flex-1 min-h-0 flex items-center justify-center' : 'aspect-video'
-          }`}
-        >
-          {/* Official Kinescope Iframe Player API mount target (ui.controls=false for full WMP9 immersion) */}
+        <div ref={inFullscreen ? fsStageRef : undefined} className={stageWrapperClass}>
           <div
-            ref={inFullscreen ? fsKinescopeHostRef : inlineKinescopeHostRef}
-            className="w-full h-full bg-black"
-          />
+            data-testid={inFullscreen ? 'wmp-kinescope-fs-surface' : 'wmp-kinescope-surface'}
+            data-aspect-ratio={aspectConfig.aspectRatio}
+            data-orientation={isPortrait ? 'portrait' : 'landscape'}
+            style={innerFrameStyle}
+            className={innerFrameClass}
+          >
+            {/* Official Kinescope Iframe Player API mount target locked strictly inside aspect frame */}
+            <div
+              ref={inFullscreen ? fsKinescopeHostRef : inlineKinescopeHostRef}
+              className="absolute inset-0 w-full h-full bg-black"
+            />
 
-          {/* Transparent click-capture surface so clicking video toggles WMP9 Play/Pause & double-click toggles Fullscreen */}
-          <div
-            onClick={togglePlay}
-            onDoubleClick={inFullscreen ? exitFullscreen : enterFullscreen}
-            role="presentation"
-            className="absolute inset-0 z-10 cursor-pointer"
-          />
+            {/* Transparent click-capture surface ONLY on desktop where Kinescope UI is hidden;
+                on mobile/touch devices, taps go straight to the Kinescope iframe so audio unlocks cleanly */}
+            {kinescopeUiConfig.useParentClickOverlay && !needsDirectTapForAudio && (
+              <div
+                onClick={togglePlay}
+                onDoubleClick={inFullscreen ? exitFullscreen : enterFullscreen}
+                role="presentation"
+                className="absolute inset-0 z-10 cursor-pointer"
+              />
+            )}
 
-          {/* Subtle WMP9 center play badge when paused (or buffering indicator with poster while connecting) */}
-          {isBuffering && !isPlaying && (
-            <div className="pointer-events-none absolute inset-0 z-20 bg-black/45 flex flex-col items-center justify-center gap-2 text-white overflow-hidden">
-              {caseItem.previewImage && !imageError && (
-                <img
-                  src={caseItem.previewImage}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover opacity-40"
-                />
-              )}
-              <div className="relative z-10 w-8 h-8 rounded-full border-2 border-white/30 border-t-[#5ef05e] animate-spin" />
-              <span className="relative z-10 text-[11px] font-mono tracking-wide text-zinc-100 bg-black/70 px-2 py-0.5 rounded">
-                {lang === 'ru' ? 'Буферизация...' : 'Buffering...'}
-              </span>
-            </div>
-          )}
-
-          {!isPlaying && !isBuffering && kinescopeReady && (
-            <div className="pointer-events-none absolute inset-0 z-20 bg-black/25 flex items-center justify-center">
-              <div className="w-12 h-12 rounded-full bg-black/65 border border-white/45 text-white flex items-center justify-center shadow-lg">
-                <Play className="w-5 h-5 ml-0.5 fill-white" />
+            {/* Subtle WMP9 center play badge when paused (or buffering indicator with poster while connecting) */}
+            {isBuffering && !isPlaying && (
+              <div className="pointer-events-none absolute inset-0 z-20 bg-black/45 flex flex-col items-center justify-center gap-2 text-white overflow-hidden">
+                {caseItem.previewImage && !imageError && (
+                  <img
+                    src={caseItem.previewImage}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover opacity-40"
+                  />
+                )}
+                <div className="relative z-10 w-8 h-8 rounded-full border-2 border-white/30 border-t-[#5ef05e] animate-spin" />
+                <span className="relative z-10 text-[11px] font-mono tracking-wide text-zinc-100 bg-black/70 px-2 py-0.5 rounded">
+                  {lang === 'ru' ? 'Буферизация...' : 'Buffering...'}
+                </span>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* One-click unmute chip if browser autoplay policy required starting muted */}
-          {autoMutedNotice && muted && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleMute();
-              }}
-              className="absolute top-2.5 right-2.5 z-30 px-2.5 py-1 rounded bg-black/75 hover:bg-black/90 border border-white/25 text-[11px] font-semibold text-white flex items-center gap-1.5 shadow cursor-pointer"
-            >
-              <VolumeX className="w-3.5 h-3.5 text-[#5ef05e]" />
-              <span>{lang === 'ru' ? 'Включить звук' : 'Unmute'}</span>
-            </button>
-          )}
+            {kinescopeUiConfig.useParentClickOverlay && !isPlaying && !isBuffering && kinescopeReady && (
+              <div className="pointer-events-none absolute inset-0 z-20 bg-black/25 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-black/65 border border-white/45 text-white flex items-center justify-center shadow-lg">
+                  <Play className="w-5 h-5 ml-0.5 fill-white" />
+                </div>
+              </div>
+            )}
+
+            {/* On desktop: one-click unmute chip; on mobile: non-blocking pass-through hint so user taps directly inside iframe */}
+            {muted && (autoMutedNotice || needsDirectTapForAudio) && (
+              kinescopeUiConfig.useParentClickOverlay && !needsDirectTapForAudio ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleMute();
+                  }}
+                  className="absolute top-2.5 right-2.5 z-30 px-2.5 py-1 rounded bg-black/75 hover:bg-black/90 border border-white/25 text-[11px] font-semibold text-white flex items-center gap-1.5 shadow cursor-pointer"
+                >
+                  <VolumeX className="w-3.5 h-3.5 text-[#5ef05e]" />
+                  <span>{lang === 'ru' ? 'Включить звук' : 'Unmute'}</span>
+                </button>
+              ) : (
+                <div
+                  aria-live="polite"
+                  className="pointer-events-none absolute top-2 right-2 z-30 px-2.5 py-1 rounded bg-black/75 border border-white/25 text-[10.5px] font-medium text-white flex items-center gap-1.5 shadow"
+                >
+                  <VolumeX className="w-3.5 h-3.5 text-[#5ef05e] shrink-0" />
+                  <span>
+                    {lang === 'ru'
+                      ? 'Нажмите на видео для звука'
+                      : 'Tap video for sound'}
+                  </span>
+                </div>
+              )
+            )}
+          </div>
         </div>
       );
     }
@@ -732,7 +929,11 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
         onClick={togglePlay}
         onDoubleClick={inFullscreen ? exitFullscreen : enterFullscreen}
         className={`relative w-full overflow-hidden bg-black cursor-pointer select-none ${
-          inFullscreen ? 'flex-1 min-h-0 flex items-center justify-center' : 'aspect-video'
+          inFullscreen
+            ? 'flex-1 min-h-0 flex items-center justify-center'
+            : isPortrait
+              ? 'flex items-center justify-center py-1'
+              : 'aspect-video'
         }`}
       >
         {hasRealVideo ? (
@@ -861,19 +1062,46 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
           role="dialog"
           aria-modal="true"
           aria-label={`Fullscreen — ${caseItem.filename}`}
-          className="fixed inset-0 z-[9999] bg-black text-white flex flex-col select-none"
+          className="fixed inset-0 z-[9999] h-[100dvh] w-screen bg-black text-white flex flex-col select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
         >
           {/* Fullscreen Top Header */}
-          <div className="h-11 px-4 bg-gradient-to-b from-black/90 to-black/40 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-11 px-3 sm:px-4 bg-gradient-to-b from-black/90 to-black/40 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              {onBackToFolder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    exitFullscreen();
+                    onBackToFolder();
+                  }}
+                  aria-label={
+                    parentFolderName
+                      ? lang === 'ru'
+                        ? `Назад в папку ${parentFolderName}`
+                        : `Back to ${parentFolderName}`
+                      : lang === 'ru'
+                        ? 'Назад к папке'
+                        : 'Back to folder'
+                  }
+                  className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span className="hidden xs:inline">{lang === 'ru' ? 'Назад' : 'Back'}</span>
+                </button>
+              )}
               {theme === 'xp' && (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] bg-[#1e4db7] text-[10px] font-bold tracking-wide text-white shrink-0">
+                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[2px] bg-[#1e4db7] text-[10px] font-bold tracking-wide text-white shrink-0">
                   Windows Media Player
                 </span>
               )}
               <span className="text-xs sm:text-sm font-mono text-zinc-200 truncate">
                 {caseItem.filename}
               </span>
+              {isPortrait && (
+                <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-mono text-sky-300 shrink-0">
+                  {aspectConfig.label}
+                </span>
+              )}
               <span className="hidden md:inline text-xs text-zinc-400 truncate">
                 — {caseItem.title[lang]}
               </span>
@@ -1181,7 +1409,11 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                 {!isFullscreen ? (
                   renderVideoSurface(false)
                 ) : (
-                  <div className="aspect-video w-full bg-black flex items-center justify-center text-xs font-mono text-zinc-400">
+                  <div
+                    className={`w-full bg-black flex items-center justify-center text-xs font-mono text-zinc-400 ${
+                      isPortrait ? 'h-[min(54dvh,450px)]' : 'aspect-video'
+                    }`}
+                  >
                     {lang === 'ru' ? 'Воспроизведение на весь экран...' : 'Playing in fullscreen...'}
                   </div>
                 )}
@@ -1212,6 +1444,14 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
                     <span className="text-[10.5px] font-sans text-zinc-100 truncate ml-1">
                       {caseItem.filename}
                     </span>
+                    {isPortrait && (
+                      <span
+                        data-testid="wmp-aspect-badge"
+                        className="px-1 py-[1px] rounded-[2px] bg-[#2a3859] border border-[#546ba3] text-[9px] font-mono font-bold text-[#c7dcff] shrink-0"
+                      >
+                        {aspectConfig.label}
+                      </span>
+                    )}
                     <span
                       data-testid="wmp-time-readout"
                       className="text-[10px] font-mono text-[#5ef05e] tabular-nums shrink-0 ml-1"
@@ -1453,7 +1693,11 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
           {!isFullscreen ? (
             renderVideoSurface(false)
           ) : (
-            <div className="aspect-video w-full bg-black flex items-center justify-center text-xs font-mono text-zinc-400">
+            <div
+              className={`w-full bg-black flex items-center justify-center text-xs font-mono text-zinc-400 ${
+                isPortrait ? 'h-[min(54dvh,450px)]' : 'aspect-video'
+              }`}
+            >
               {lang === 'ru' ? 'Воспроизведение на весь экран...' : 'Playing in fullscreen...'}
             </div>
           )}
@@ -1506,6 +1750,12 @@ export function CasePreviewPlayer({ caseItem, lang, theme, onSelectCase }: CaseP
               onChange={(e) => handleSeek(Number(e.target.value) / 10)}
               className="flex-1 h-1.5 accent-sky-400 cursor-pointer min-w-[70px]"
             />
+
+            {isPortrait && (
+              <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-sky-300 shrink-0">
+                {aspectConfig.label}
+              </span>
+            )}
 
             <span className="font-mono text-[11px] text-zinc-300 tabular-nums shrink-0">
               {formatTime(displayCurrentSec)} / {formatTime(displayDurationSec)}

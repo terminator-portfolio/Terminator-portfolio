@@ -1,6 +1,7 @@
 import { LocalizedText } from './config';
 
 export type CaseVisualType = 'image' | 'content-factory' | 'audio-studio' | 'nda-vault';
+export type VideoAspectRatio = '16:9' | '9:16' | '3:4';
 
 export interface PortfolioCase {
   id: string;
@@ -17,6 +18,7 @@ export interface PortfolioCase {
   visualType: CaseVisualType;
   gradient: string;
   videoUrl?: string;
+  aspectRatio?: VideoAspectRatio;
 }
 
 export const PORTFOLIO_CASES: PortfolioCase[] = [
@@ -547,6 +549,7 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
         visualType: 'image',
         gradient: 'from-amber-950 via-stone-900 to-neutral-950',
         videoUrl: 'https://kinescope.io/eUhUAE9jsCDVt5QwU2bqzZ',
+        aspectRatio: '9:16',
       },
       {
         id: 'video-music-reach-out',
@@ -579,6 +582,7 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
         visualType: 'image',
         gradient: 'from-amber-950 via-stone-900 to-neutral-950',
         videoUrl: 'https://kinescope.io/hYSEEJiPP7puafrLHJyGZL',
+        aspectRatio: '9:16',
       },
     ],
   },
@@ -594,35 +598,70 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
     },
     items: [
       {
-        id: 'video-motion-design-reel',
-        filename: 'MOTION_DESIGN_SHOWREEL.mov',
+        id: 'video-motion-heinz-layers',
+        filename: 'Heinz_Four_Layers_Deep.mp4',
         fileType: 'video',
         briefModuleId: 'cgi-ads',
         title: {
-          ru: 'Motion Design — 3D-графика и динамическая типографика',
-          en: 'Motion Design — 3D Graphics & Kinetic Typography',
+          ru: 'Heinz — Four Layers Deep',
+          en: 'Heinz — Four Layers Deep (Motion Design)',
         },
         category: {
           ru: 'Motion Design',
           en: 'Motion Design',
         },
         description: {
-          ru: 'Динамичный моушн-дизайн для продуктовых запусков, шоурилов, UI-анимаций, брендовых заставок и социальных сетей.',
-          en: 'High-energy motion design for product launches, brand idents, UI animations, showreels, and social campaigns.',
+          ru: 'Динамичный моушн-ролик с многослойной 3D/2D-графикой, кинетической типографикой, точным ритмом монтажа и акцентным саунд-дизайном.',
+          en: 'Dynamic motion design spot featuring layered 3D/2D graphics, kinetic typography, tight rhythmic pacing, and punchy sound design.',
         },
         task: {
-          ru: 'Упаковать сложный продукт или фичу в чистую визуальную историю с чётким ритмом монтажа и саунд-дизайном.',
-          en: 'Turn complex product features into crisp visual storytelling with tight rhythmic pacing and punchy sound design.',
+          ru: 'Раскрыть продукт и идею бренда через выразительную моушн-графику, слои и запоминающуюся визуальную динамику.',
+          en: 'Showcase the product and brand concept through layered motion graphics and high-impact visual rhythm.',
         },
-        stack: ['After Effects', 'Blender 3D', 'Cinema 4D', 'AI Textures', 'Sound Design'],
+        stack: ['After Effects', '3D Motion', 'AI Visuals', 'CapCut', 'Sound Design'],
         duration: {
           ru: '4–8 дней',
           en: '4–8 days',
         },
-        previewImage: './src/assets/images/case_cgi_commercial_1798007080383.jpg',
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/009d4dd8-afeb-4584-99d2-05c86e6dbf9b/poster_lg/01a2a78f-cc0f-712e-8285-ead329ecef84.jpg',
         visualType: 'image',
         gradient: 'from-sky-950 via-slate-900 to-zinc-950',
-        videoUrl: '',
+        videoUrl: 'https://kinescope.io/f812RsYSQMsRMb6DrpfibU',
+        aspectRatio: '9:16',
+      },
+      {
+        id: 'video-motion-reel-02',
+        filename: 'Motion_Design_02.mp4',
+        fileType: 'video',
+        briefModuleId: 'cgi-ads',
+        title: {
+          ru: 'Motion Design — Визуальный ролик',
+          en: 'Motion Design — Visual Reel',
+        },
+        category: {
+          ru: 'Motion Design',
+          en: 'Motion Design',
+        },
+        description: {
+          ru: 'Современный моушн-дизайн с плавной анимацией, выразительными переходами, графическими акцентами и синхронизацией со звуком.',
+          en: 'Modern motion design piece combining smooth animation, crisp transitions, graphic accents, and audio-synced editing.',
+        },
+        task: {
+          ru: 'Упаковать идею в эффектный моушн-ролик, который удерживает внимание с первого кадра.',
+          en: 'Deliver a striking motion design reel engineered to hold viewer attention from frame one.',
+        },
+        stack: ['After Effects', '3D / 2D Motion', 'AI Textures', 'CapCut', 'Sound Design'],
+        duration: {
+          ru: '4–8 дней',
+          en: '4–8 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/60ff1e3e-50d4-4c16-8441-b640a009e029/poster_lg/01a2a78f-b9c0-7e11-b56a-de8f68f4c42e.jpg',
+        visualType: 'image',
+        gradient: 'from-sky-950 via-slate-900 to-zinc-950',
+        videoUrl: 'https://kinescope.io/gNNUPV611GDXvHV5veABH8',
+        aspectRatio: '9:16',
       },
     ],
   },
@@ -764,6 +803,7 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
         visualType: 'image',
         gradient: 'from-amber-950 via-zinc-900 to-black',
         videoUrl: 'https://kinescope.io/jJb6cP94A1Ghz5oCAt8PZb',
+        aspectRatio: '9:16',
       },
       {
         id: 'video-ad-heinz',
@@ -828,6 +868,7 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
         visualType: 'image',
         gradient: 'from-sky-950 via-slate-900 to-black',
         videoUrl: 'https://kinescope.io/oDgpTe87q2bW2FBMLMCePf',
+        aspectRatio: '9:16',
       },
     ],
   },
@@ -873,6 +914,7 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
         visualType: 'image',
         gradient: 'from-sky-950 via-slate-900 to-zinc-950',
         videoUrl: 'https://kinescope.io/53NsdZZ1QVTq13EpTq2g2y',
+        aspectRatio: '9:16',
       },
       {
         id: 'video-mp-forall-textile',
@@ -905,9 +947,16 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
         visualType: 'image',
         gradient: 'from-sky-950 via-slate-900 to-zinc-950',
         videoUrl: 'https://kinescope.io/dwpy413sJqBX9YFNYh5cBN',
+        aspectRatio: '3:4',
       },
     ],
   },
 ];
 
 export const ALL_VIDEO_FOLDER_CASES: PortfolioCase[] = VIDEO_FOLDERS.flatMap((folder) => folder.items);
+
+/** Finds the parent video subfolder that contains the given case ID, or null if none. */
+export function findVideoFolderForCase(caseId: string): VideoFolder | null {
+  return VIDEO_FOLDERS.find((folder) => folder.items.some((item) => item.id === caseId)) ?? null;
+}
+

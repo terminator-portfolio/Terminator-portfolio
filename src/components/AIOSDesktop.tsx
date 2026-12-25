@@ -52,6 +52,8 @@ interface AIOSDesktopProps {
   onCloseWindow: (id: WindowId) => void;
   onMoveWindow: (id: WindowId, x: number, y: number) => void;
   onSelectCase: (item: PortfolioCase) => void;
+  onBackToFolder: (folderId: string | null) => void;
+  portfolioNav: { section: 'root' | 'video' | 'audio'; videoFolderId: string | null; nonce: number };
   onOrderSimilar: (item: PortfolioCase) => void;
   onToggleBriefModule: (moduleId: string) => void;
   onClearBriefReference: () => void;
@@ -77,6 +79,8 @@ export function AIOSDesktop({
   onCloseWindow,
   onMoveWindow,
   onSelectCase,
+  onBackToFolder,
+  portfolioNav,
   onOrderSimilar,
   onToggleBriefModule,
   onClearBriefReference,
@@ -307,6 +311,9 @@ export function AIOSDesktop({
               <PortfolioExplorerView
                 lang={lang}
                 theme="aios"
+                initialSection={portfolioNav.section}
+                initialVideoFolderId={portfolioNav.videoFolderId}
+                navigationKey={portfolioNav.nonce}
                 onSelectCase={onSelectCase}
               />
             )}
@@ -317,6 +324,7 @@ export function AIOSDesktop({
                 theme="aios"
                 onOrderSimilar={onOrderSimilar}
                 onSelectCase={onSelectCase}
+                onBackToFolder={onBackToFolder}
               />
             )}
             {id === 'arsenal' && <ArsenalView lang={lang} />}

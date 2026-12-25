@@ -8,6 +8,7 @@ import {
   focusWindowState,
   minimizeWindowState,
   moveWindowState,
+  openCaseViewerWindowState,
   openWindowState,
   toggleMaximizeWindowState,
   WindowBounds,
@@ -20,7 +21,7 @@ import { MobileOS } from './components/MobileOS';
 import { UpgradeTransition } from './components/UpgradeTransition';
 import { WebampPlayer } from './components/WebampPlayer';
 import { XPDesktop } from './components/XPDesktop';
-import { loadKinescopeIframeApi } from './utils/kinescopeApi';
+import { loadKinescopeIframeApi, shouldUseMobileLayout } from './utils/kinescopeApi';
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -52,17 +53,29 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [clockText, setClockText] = useState(() => formatClock(new Date()));
 
+  const [portfolioNav, setPortfolioNav] = useState<{
+    section: 'root' | 'video' | 'audio';
+    videoFolderId: string | null;
+    nonce: number;
+  }>({ section: 'video', videoFolderId: null, nonce: 0 });
+
   const [viewport, setViewport] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1440,
     height: typeof window !== 'undefined' ? window.innerHeight : 900,
+    isCoarse:
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches,
   }));
 
-  const isMobile = viewport.width < 768;
+  const isMobile = shouldUseMobileLayout(viewport.width, viewport.height, viewport.isCoarse);
 
   // Viewport resize listener
   useEffect(() => {
     const handleResize = () => {
-      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      const isCoarse =
+        typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      setViewport({ width: window.innerWidth, height: window.innerHeight, isCoarse });
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -155,9 +168,21 @@ export default function App() {
     [bounds]
   );
 
-  const handleSelectCase = useCallback((item: PortfolioCase) => {
-    setSelectedCase(item);
-    setWindows((prev) => openWindowState(prev, 'case-viewer'));
+  const handleSelectCase = useCallback(
+    (item: PortfolioCase) => {
+      setSelectedCase(item);
+      setWindows((prev) => openCaseViewerWindowState(prev, item.aspectRatio, bounds));
+    },
+    [bounds]
+  );
+
+  const handleBackToFolder = useCallback((folderId: string | null) => {
+    setPortfolioNav((prev) => ({
+      section: folderId ? 'video' : 'root',
+      videoFolderId: folderId,
+      nonce: prev.nonce + 1,
+    }));
+    setWindows((prev) => openWindowState(closeWindowState(prev, 'case-viewer'), 'portfolio'));
   }, []);
 
   const handleOrderSimilar = useCallback((item: PortfolioCase) => {
@@ -274,6 +299,8 @@ export default function App() {
           onCloseWindow={handleCloseWindow}
           onMoveWindow={handleMoveWindow}
           onSelectCase={handleSelectCase}
+          onBackToFolder={handleBackToFolder}
+          portfolioNav={portfolioNav}
           onOrderSimilar={handleOrderSimilar}
           onToggleBriefModule={handleToggleBriefModule}
           onClearBriefReference={() => setBriefReferenceTitle(undefined)}
@@ -302,6 +329,8 @@ export default function App() {
           onCloseWindow={handleCloseWindow}
           onMoveWindow={handleMoveWindow}
           onSelectCase={handleSelectCase}
+          onBackToFolder={handleBackToFolder}
+          portfolioNav={portfolioNav}
           onOrderSimilar={handleOrderSimilar}
           onToggleBriefModule={handleToggleBriefModule}
           onClearBriefReference={() => setBriefReferenceTitle(undefined)}

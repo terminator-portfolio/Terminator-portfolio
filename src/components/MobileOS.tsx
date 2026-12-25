@@ -240,9 +240,12 @@ export function MobileOS({
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [resolvedBg, setResolvedBg] = useState(wallpaperUrl);
 
+  const [portfolioNavKey, setPortfolioNavKey] = useState(0);
+
   const openPortfolioAt = (sec: 'root' | 'video' | 'audio', videoFolderId: string | null = null) => {
     setPortfolioSection(sec);
     setPortfolioVideoFolderId(videoFolderId);
+    setPortfolioNavKey((k) => k + 1);
     setMiniPortfolioOpen(true);
     setOverlayMaximized(true);
     setOverlayWindow('portfolio');
@@ -254,6 +257,7 @@ export function MobileOS({
 
   const handleOpenCase = (item: PortfolioCase) => {
     onSelectCase(item);
+    setOverlayMaximized(true);
     setOverlayWindow('case-viewer');
   };
 
@@ -768,6 +772,7 @@ export function MobileOS({
                     theme="xp"
                     initialSection={portfolioSection}
                     initialVideoFolderId={portfolioVideoFolderId}
+                    navigationKey={portfolioNavKey}
                     onSelectCase={handleOpenCase}
                   />
                 )}
@@ -778,6 +783,7 @@ export function MobileOS({
                     theme="xp"
                     onOrderSimilar={handleOrderSimilar}
                     onSelectCase={handleOpenCase}
+                    onBackToFolder={(folderId) => openPortfolioAt(folderId ? 'video' : 'root', folderId)}
                   />
                 )}
                 {overlayWindow === 'nda' && <NdaVaultView lang={lang} theme="xp" />}
@@ -1175,6 +1181,8 @@ export function MobileOS({
                   lang={lang}
                   theme="aios"
                   initialSection={portfolioSection}
+                  initialVideoFolderId={portfolioVideoFolderId}
+                  navigationKey={portfolioNavKey}
                   onSelectCase={handleOpenCase}
                 />
               )}
@@ -1185,6 +1193,7 @@ export function MobileOS({
                   theme="aios"
                   onOrderSimilar={handleOrderSimilar}
                   onSelectCase={handleOpenCase}
+                  onBackToFolder={(folderId) => openPortfolioAt(folderId ? 'video' : 'root', folderId)}
                 />
               )}
               {overlayWindow === 'arsenal' && <ArsenalView lang={lang} />}

@@ -22,7 +22,7 @@ import {
   Terminal,
   Trash2,
 } from 'lucide-react';
-import { PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
+import { findVideoFolderForCase, PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
 import { Lang, SITE_CONFIG, UI_TEXT } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
 import {
@@ -288,21 +288,23 @@ export function PortfolioExplorerView({
   onSelectCase,
   initialSection = 'root',
   initialVideoFolderId = null,
+  navigationKey = 0,
 }: CommonViewProps & {
   onSelectCase: (caseItem: PortfolioCase) => void;
   initialSection?: 'root' | 'video' | 'audio';
   initialVideoFolderId?: string | null;
+  navigationKey?: number;
 }) {
   const [section, setSection] = useState<'root' | 'video' | 'audio'>(initialSection);
   const [activeVideoFolderId, setActiveVideoFolderId] = useState<string | null>(
     initialVideoFolderId
   );
 
-  // Sync if caller explicitly switches initial section or subfolder (e.g. mobile mini-window tap)
+  // Sync if caller explicitly switches initial section or subfolder (e.g. Back to Folder or mobile tap)
   useEffect(() => {
     setSection(initialSection);
     setActiveVideoFolderId(initialVideoFolderId);
-  }, [initialSection, initialVideoFolderId]);
+  }, [initialSection, initialVideoFolderId, navigationKey]);
 
   // Inline audio player state for the 5 Winamp songs inside the "Аудио" folder
   const audioTracks = getResolvedDemoTracks();
@@ -797,21 +799,81 @@ export function CaseDetailView({
   theme,
   onOrderSimilar,
   onSelectCase,
+  onBackToFolder,
 }: CommonViewProps & {
   caseItem: PortfolioCase;
   onOrderSimilar: (caseItem: PortfolioCase) => void;
   onSelectCase?: (caseItem: PortfolioCase) => void;
+  onBackToFolder?: (folderId: string | null) => void;
 }) {
   const t = UI_TEXT[lang];
+  const parentFolder = findVideoFolderForCase(caseItem.id);
+  const parentFolderName = parentFolder
+    ? parentFolder.folderName[lang]
+    : lang === 'ru'
+      ? 'Портфолио'
+      : 'Portfolio';
+
+  const handleBackClick = onBackToFolder
+    ? () => onBackToFolder(parentFolder ? parentFolder.id : null)
+    : undefined;
 
   return (
     <div className={theme === 'xp' ? 'bg-white text-black' : 'p-6 space-y-5'}>
+      {handleBackClick && (
+        theme === 'xp' ? (
+          <div className="px-2 py-1.5 bg-[#ece9d8] border-b border-[#b7b4a8] flex items-center justify-between gap-2">
+            <button
+              type="button"
+              data-testid="case-back-to-folder"
+              onClick={handleBackClick}
+              aria-label={
+                lang === 'ru'
+                  ? `Назад в папку «${parentFolderName}»`
+                  : `Back to folder "${parentFolderName}"`
+              }
+              className="xp-button px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'ru' ? `Назад: ${parentFolderName}` : `Back: ${parentFolderName}`}
+              </span>
+            </button>
+            <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-zinc-600">
+              <XPFolderIcon size={14} className="shrink-0" />
+              <span className="truncate font-mono">{parentFolderName}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              data-testid="case-back-to-folder"
+              onClick={handleBackClick}
+              aria-label={
+                lang === 'ru'
+                  ? `Назад в папку «${parentFolderName}»`
+                  : `Back to folder "${parentFolderName}"`
+              }
+              className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'ru' ? `Назад в «${parentFolderName}»` : `Back to "${parentFolderName}"`}
+              </span>
+            </button>
+          </div>
+        )
+      )}
+
       <div className={theme === 'xp' ? 'p-1.5 bg-[#ece9d8] border-b border-[#b7b4a8]' : ''}>
         <CasePreviewPlayer
           caseItem={caseItem}
           lang={lang}
           theme={theme}
           onSelectCase={onSelectCase}
+          onBackToFolder={handleBackClick}
+          parentFolderName={parentFolderName}
         />
       </div>
 

@@ -1,5 +1,5 @@
 import { Lang, OSMode, SITE_CONFIG } from '../data/config';
-import { PortfolioCase } from '../data/cases';
+import { PortfolioCase, VideoAspectRatio } from '../data/cases';
 
 export type WindowId =
   | 'my-computer'
@@ -149,6 +149,50 @@ export function moveWindowState(
     ...windows,
     [id]: {
       ...target,
+      x: clamped.x,
+      y: clamped.y,
+    },
+  };
+}
+
+/**
+ * Opens the video/case player window with aspect-aware dimensions so vertical 9:16 / 3:4
+ * reels get a focused portrait frame and never overflow the desktop viewport.
+ */
+export function openCaseViewerWindowState(
+  windows: WindowRegistry,
+  aspectRatio: VideoAspectRatio | undefined,
+  bounds: WindowBounds
+): WindowRegistry {
+  const opened = openWindowState(windows, 'case-viewer');
+  const current = opened['case-viewer'];
+  const isPortrait = aspectRatio === '9:16' || aspectRatio === '3:4';
+
+  const maxAvailWidth = Math.max(360, bounds.viewportWidth - 32);
+  const maxAvailHeight = Math.max(
+    420,
+    bounds.viewportHeight - bounds.topInset - bounds.bottomInset - 24
+  );
+
+  const targetWidth = Math.min(isPortrait ? 540 : 740, maxAvailWidth);
+  const targetHeight = Math.min(isPortrait ? 760 : 640, maxAvailHeight);
+
+  const desiredX = Math.max(12, Math.round((bounds.viewportWidth - targetWidth) / 2));
+  const desiredY = Math.max(
+    bounds.topInset + 10,
+    Math.min(
+      bounds.topInset + (isPortrait ? 18 : 34),
+      bounds.viewportHeight - bounds.bottomInset - targetHeight - 10
+    )
+  );
+  const clamped = clampWindowPosition(desiredX, desiredY, targetWidth, targetHeight, bounds);
+
+  return {
+    ...opened,
+    'case-viewer': {
+      ...current,
+      width: targetWidth,
+      height: targetHeight,
       x: clamped.x,
       y: clamped.y,
     },

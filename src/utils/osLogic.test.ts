@@ -12,13 +12,21 @@ import {
   generateWavBytes,
   getKinescopeEmbedUrl,
   minimizeWindowState,
+  openCaseViewerWindowState,
   openWindowState,
   searchCommands,
   toggleMaximizeWindowState,
 } from './osLogic';
-import { computeProgressPercent, computeTargetSeconds } from './kinescopeApi';
+import {
+  computeContainedVideoBox,
+  computeProgressPercent,
+  computeTargetSeconds,
+  getKinescopeUiConfig,
+  getVideoAspectConfig,
+  shouldUseMobileLayout,
+} from './kinescopeApi';
 import { floodFillPixels, hexToRgba, rgbaToHex, XP_PAINT_PALETTE_BOTTOM, XP_PAINT_PALETTE_TOP } from './paintUtils';
-import { PORTFOLIO_CASES, VIDEO_FOLDERS } from '../data/cases';
+import { findVideoFolderForCase, PORTFOLIO_CASES, VIDEO_FOLDERS } from '../data/cases';
 import { SITE_CONFIG } from '../data/config';
 import { getResolvedDemoTracks } from '../data/tracks';
 
@@ -94,7 +102,7 @@ test('searchCommands filters across windows, all 8 cases, and system actions', (
   assert.ok(downgradeResults.some((item) => item.action === 'downgrade-xp'));
 });
 
-test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ролик для ТЦ and 15 real Kinescope videos', () => {
+test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ролик для ТЦ and 17 real Kinescope videos', () => {
   assert.equal(VIDEO_FOLDERS.length, 7);
   const ruNames = VIDEO_FOLDERS.map((f) => f.folderName.ru);
   assert.deepEqual(ruNames, [
@@ -110,13 +118,23 @@ test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ро�
   assert.equal(byId['corporate-video'].length, 2);
   assert.equal(byId['mall-billboard'].length, 3);
   assert.equal(byId['music-video'].length, 2);
+  assert.equal(byId['motion-design'].length, 2);
+  assert.deepEqual(
+    byId['motion-design'].map((item) => item.videoUrl),
+    ['https://kinescope.io/f812RsYSQMsRMb6DrpfibU', 'https://kinescope.io/gNNUPV611GDXvHV5veABH8']
+  );
   assert.equal(byId['commercial-video'].length, 6);
   assert.equal(byId['marketplace-video'].length, 2);
 
   const kinescopeCases = VIDEO_FOLDERS.flatMap((f) => f.items).filter((item) =>
     Boolean(getKinescopeEmbedUrl(item.videoUrl))
   );
-  assert.equal(kinescopeCases.length, 15);
+  assert.equal(kinescopeCases.length, 17);
+
+  const portraitCases = kinescopeCases.filter(
+    (item) => item.aspectRatio === '9:16' || item.aspectRatio === '3:4'
+  );
+  assert.equal(portraitCases.length, 8);
 });
 
 test('getKinescopeEmbedUrl converts watch and embed links cleanly and rejects non-Kinescope URLs', () => {
@@ -207,6 +225,80 @@ test('Kinescope progress percentage and target seek seconds stay cleanly clamped
   assert.equal(computeTargetSeconds(150, 80), 80);
   assert.equal(computeTargetSeconds(-10, 80), 0);
   assert.equal(computeTargetSeconds(50, 0), 0);
+
+  // Mobile/touch must expose native iframe controls and never block direct taps into the iframe
+  assert.deepEqual(getKinescopeUiConfig(true), {
+    controls: true,
+    mainPlayButton: true,
+    useParentClickOverlay: false,
+  });
+  // Desktop preserves pure Windows Media Player immersion
+  assert.deepEqual(getKinescopeUiConfig(false), {
+    controls: false,
+    mainPlayButton: false,
+    useParentClickOverlay: true,
+  });
+
+  // Portrait (9:16 & 3:4) vs Landscape (16:9) aspect config
+  assert.deepEqual(getVideoAspectConfig('9:16'), {
+    aspectRatio: '9:16',
+    isPortrait: true,
+    ratioWidth: 9,
+    ratioHeight: 16,
+    label: '9:16',
+  });
+  assert.deepEqual(getVideoAspectConfig('3:4'), {
+    aspectRatio: '3:4',
+    isPortrait: true,
+    ratioWidth: 3,
+    ratioHeight: 4,
+    label: '3:4',
+  });
+  assert.deepEqual(getVideoAspectConfig(undefined), {
+    aspectRatio: '16:9',
+    isPortrait: false,
+    ratioWidth: 16,
+    ratioHeight: 9,
+    label: '16:9',
+  });
+
+  // Adaptive case-viewer window sizing fits cleanly inside desktop viewport without overflow
+  const bounds = { viewportWidth: 1440, viewportHeight: 900, topInset: 0, bottomInset: 40 };
+  const initial = createInitialXpWindows();
+  const portraitOpen = openCaseViewerWindowState(initial, '9:16', bounds);
+  assert.equal(portraitOpen['case-viewer'].isOpen, true);
+  assert.equal(portraitOpen['case-viewer'].width, 540);
+  assert.equal(portraitOpen['case-viewer'].height, 760);
+  assert.ok(portraitOpen['case-viewer'].y + portraitOpen['case-viewer'].height <= 900 - 40);
+
+  const landscapeOpen = openCaseViewerWindowState(portraitOpen, '16:9', bounds);
+  assert.equal(landscapeOpen['case-viewer'].width, 740);
+  assert.equal(landscapeOpen['case-viewer'].height, 640);
+
+  // Small laptop viewport clamps portrait window height cleanly inside available vertical room
+  const smallBounds = { viewportWidth: 1280, viewportHeight: 720, topInset: 0, bottomInset: 40 };
+  const smallPortrait = openCaseViewerWindowState(initial, '9:16', smallBounds);
+  assert.ok(smallPortrait['case-viewer'].height <= 720 - 40 - 24);
+
+  // Pixel-exact fullscreen fitting for 9:16 & 3:4 across desktop, portrait phone, and rotated phone
+  assert.deepEqual(computeContainedVideoBox(1440, 776, '9:16'), { width: 437, height: 776 });
+  assert.deepEqual(computeContainedVideoBox(390, 700, '9:16'), { width: 390, height: 693 });
+  assert.deepEqual(computeContainedVideoBox(360, 700, '9:16'), { width: 360, height: 640 });
+  assert.deepEqual(computeContainedVideoBox(844, 280, '9:16'), { width: 158, height: 280 });
+  assert.deepEqual(computeContainedVideoBox(390, 700, '3:4'), { width: 390, height: 520 });
+  assert.deepEqual(computeContainedVideoBox(1440, 776, '16:9'), { width: 1440, height: 776 });
+
+  // Phone rotated to landscape (844x390 with coarse pointer) stays in MobileOS without unmounting player
+  assert.equal(shouldUseMobileLayout(390, 844, true), true);
+  assert.equal(shouldUseMobileLayout(844, 390, true), true);
+  assert.equal(shouldUseMobileLayout(1440, 900, false), false);
+  assert.equal(shouldUseMobileLayout(1024, 800, true), false);
+
+  // Parent folder lookup returns exact folder for Back-to-Folder navigation
+  assert.equal(findVideoFolderForCase('video-motion-heinz-layers')?.id, 'motion-design');
+  assert.equal(findVideoFolderForCase('video-music-white-dove')?.id, 'music-video');
+  assert.equal(findVideoFolderForCase('video-mp-forall-textile')?.id, 'marketplace-video');
+  assert.equal(findVideoFolderForCase('non-existent-case'), null);
 });
 
 test('XP Paint palette, color conversion, and scanline flood-fill work accurately', () => {
