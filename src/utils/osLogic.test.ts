@@ -102,8 +102,8 @@ test('searchCommands filters across windows, all 8 cases, and system actions', (
   assert.ok(downgradeResults.some((item) => item.action === 'downgrade-xp'));
 });
 
-test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ролик для ТЦ and 22 real Kinescope videos', () => {
-  assert.equal(VIDEO_FOLDERS.length, 7);
+test('VIDEO_FOLDERS contains all 8 video subfolders including Мультик and 26 real Kinescope videos', () => {
+  assert.equal(VIDEO_FOLDERS.length, 8);
   const ruNames = VIDEO_FOLDERS.map((f) => f.folderName.ru);
   assert.deepEqual(ruNames, [
     'Корпоративный ролик',
@@ -113,6 +113,7 @@ test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ро�
     'Motion Design',
     'Рекламный ролик',
     'Видео для Marketplace',
+    'Мультик',
   ]);
   const byId = Object.fromEntries(VIDEO_FOLDERS.map((f) => [f.id, f.items]));
   assert.equal(byId['corporate-video'].length, 2);
@@ -129,7 +130,10 @@ test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ро�
     ]
   );
   assert.equal(byId['digital-avatars'][4].aspectRatio, '9:16');
-  assert.equal(byId['music-video'].length, 2);
+  assert.equal(byId['music-video'].length, 4);
+  assert.equal(byId['music-video'][2].videoUrl, 'https://kinescope.io/2ucCjBgKS63rWyQxcaWPno');
+  assert.equal(byId['music-video'][3].videoUrl, 'https://kinescope.io/wBypVsQueeYvzqa234SrGE');
+  assert.equal(byId['music-video'][3].aspectRatio, '9:16');
   assert.equal(byId['motion-design'].length, 2);
   assert.deepEqual(
     byId['motion-design'].map((item) => item.videoUrl),
@@ -137,16 +141,22 @@ test('VIDEO_FOLDERS contains all 7 requested video subfolders with renamed Ро�
   );
   assert.equal(byId['commercial-video'].length, 6);
   assert.equal(byId['marketplace-video'].length, 2);
+  assert.equal(byId['cartoons'].length, 2);
+  assert.deepEqual(
+    byId['cartoons'].map((item) => item.videoUrl),
+    ['https://kinescope.io/teeH2oS2ovtHxHbqMuwggn', 'https://kinescope.io/ctR4FbJ6fiukkchF95NcBq']
+  );
+  assert.equal(byId['cartoons'][0].aspectRatio, '9:16');
 
   const kinescopeCases = VIDEO_FOLDERS.flatMap((f) => f.items).filter((item) =>
     Boolean(getKinescopeEmbedUrl(item.videoUrl))
   );
-  assert.equal(kinescopeCases.length, 22);
+  assert.equal(kinescopeCases.length, 26);
 
   const portraitCases = kinescopeCases.filter(
     (item) => item.aspectRatio === '9:16' || item.aspectRatio === '3:4'
   );
-  assert.equal(portraitCases.length, 9);
+  assert.equal(portraitCases.length, 12);
 });
 
 test('getKinescopeEmbedUrl converts watch and embed links cleanly and rejects non-Kinescope URLs', () => {

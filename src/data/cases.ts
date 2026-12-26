@@ -714,6 +714,72 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
         videoUrl: 'https://kinescope.io/hYSEEJiPP7puafrLHJyGZL',
         aspectRatio: '9:16',
       },
+      {
+        id: 'video-music-still-right-here',
+        filename: 'Im_Still_Right_Here.mp4',
+        fileType: 'video',
+        briefModuleId: 'ai-video',
+        title: {
+          ru: "I'm Still Right Here",
+          en: "I'm Still Right Here — AI Music Video",
+        },
+        category: {
+          ru: 'Музыкальное видео',
+          en: 'Music Video',
+        },
+        description: {
+          ru: 'Вертикальный музыкальный AI-клип с кинематографичной постановкой света, эмоциональной атмосферой и точной синхронизацией монтажа с ритмом трека.',
+          en: 'Vertical 9:16 AI music video featuring atmospheric lighting, emotional visual storytelling, and beat-locked rhythmic editing.',
+        },
+        task: {
+          ru: 'Создать цельный атмосферный клип в вертикальном формате с выразительной драматургией и киношным грейдингом.',
+          en: 'Craft a cohesive vertical music video with strong emotional narrative and filmic color grading.',
+        },
+        stack: ['Seedance / Kling', 'ComfyUI', 'Suno / Audio Sync', 'CapCut'],
+        duration: {
+          ru: '5–12 дней',
+          en: '5–12 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/62d2fe6e-72cd-49a3-8763-d5ae6dd4ab6b/poster_lg/01a2b16b-f948-705c-accc-73137a37713c.jpg',
+        visualType: 'image',
+        gradient: 'from-amber-950 via-stone-900 to-neutral-950',
+        videoUrl: 'https://kinescope.io/2ucCjBgKS63rWyQxcaWPno',
+        aspectRatio: '9:16',
+      },
+      {
+        id: 'video-music-weapon',
+        filename: 'Оружие.mp4',
+        fileType: 'video',
+        briefModuleId: 'ai-video',
+        title: {
+          ru: 'Оружие',
+          en: 'Weapon — AI Music Video',
+        },
+        category: {
+          ru: 'Музыкальное видео',
+          en: 'Music Video',
+        },
+        description: {
+          ru: 'Выразительный вертикальный музыкальный AI-клип с напряжённой драматургией, динамичным монтажом и киношной атмосферой.',
+          en: 'Expressive vertical 9:16 AI music video with dramatic storytelling, punchy beat-synced editing, and cinematic lighting.',
+        },
+        task: {
+          ru: 'Визуализировать характер и энергетику трека через сильный художественный образ и ритмичный монтаж.',
+          en: 'Capture the track’s intensity through bold visual direction and tightly paced editing.',
+        },
+        stack: ['Seedance / Kling', 'ComfyUI', 'Suno / Audio Sync', 'CapCut'],
+        duration: {
+          ru: '5–12 дней',
+          en: '5–12 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/513927e7-5944-4226-8eeb-f207bb283df3/poster_lg/01a2b17a-5369-71e2-9089-4d3d15bafaf8.jpg',
+        visualType: 'image',
+        gradient: 'from-amber-950 via-stone-900 to-neutral-950',
+        videoUrl: 'https://kinescope.io/wBypVsQueeYvzqa234SrGE',
+        aspectRatio: '9:16',
+      },
     ],
   },
   {
@@ -1078,6 +1144,84 @@ export const VIDEO_FOLDERS: VideoFolder[] = [
         gradient: 'from-sky-950 via-slate-900 to-zinc-950',
         videoUrl: 'https://kinescope.io/dwpy413sJqBX9YFNYh5cBN',
         aspectRatio: '3:4',
+      },
+    ],
+  },
+  {
+    id: 'cartoons',
+    folderName: {
+      ru: 'Мультик',
+      en: 'Animation / Cartoons',
+    },
+    subtitle: {
+      ru: 'AI-анимация, короткометражные мультфильмы и персонажные истории',
+      en: 'AI animation, short cartoons & stylized character stories',
+    },
+    items: [
+      {
+        id: 'video-cartoon-spike',
+        filename: 'Spike.mp4',
+        fileType: 'video',
+        briefModuleId: 'ai-video',
+        title: {
+          ru: 'Spike',
+          en: 'Spike — AI Animation',
+        },
+        category: {
+          ru: 'Мультик',
+          en: 'Animation / Cartoons',
+        },
+        description: {
+          ru: 'Стилизованный вертикальный AI-мультфильм с единым персонажем, выразительной анимацией и динамичной раскадровкой.',
+          en: 'Stylized vertical 9:16 AI short animation featuring consistent character design and expressive storytelling.',
+        },
+        task: {
+          ru: 'Создать яркий короткометражный мультфильм с узнаваемым персонажем и цельным визуальным стилем.',
+          en: 'Produce an engaging animated short with consistent character identity and cohesive art direction.',
+        },
+        stack: ['Seedance / Kling', 'Midjourney / Flux', 'ComfyUI', 'CapCut'],
+        duration: {
+          ru: '5–10 дней',
+          en: '5–10 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/11d80586-7b9b-46d2-9b28-c8d3c80ed782/poster_lg/01a2b178-0ded-77d6-b0a5-29df793a1905.jpg',
+        visualType: 'image',
+        gradient: 'from-sky-950 via-indigo-950 to-zinc-950',
+        videoUrl: 'https://kinescope.io/teeH2oS2ovtHxHbqMuwggn',
+        aspectRatio: '9:16',
+      },
+      {
+        id: 'video-cartoon-allergy',
+        filename: 'Allergy.mp4',
+        fileType: 'video',
+        briefModuleId: 'ai-video',
+        title: {
+          ru: 'Allergy',
+          en: 'Allergy — AI Animated Short',
+        },
+        category: {
+          ru: 'Мультик',
+          en: 'Animation / Cartoons',
+        },
+        description: {
+          ru: 'Широкоформатный анимационный AI-ролик с харизматичной подачей, продуманной режиссурой сцен и саунд-дизайном.',
+          en: 'Widescreen 16:9 AI animated short film with playful direction, expressive characters, and rich sound design.',
+        },
+        task: {
+          ru: 'Собрать законченную анимационную историю в формате 16:9 с плавной динамикой и чистым монтажом.',
+          en: 'Deliver a polished 16:9 animated story with smooth motion and crisp sound design.',
+        },
+        stack: ['Seedance / Kling', 'Midjourney / Flux', 'ComfyUI', 'CapCut'],
+        duration: {
+          ru: '5–10 дней',
+          en: '5–10 days',
+        },
+        previewImage:
+          'https://edge-ams-1.kinescopecdn.net/2077866d-3895-4a60-8e62-9ad94f6c9de6/posters/ced47990-802e-479f-bef7-a24036b390f8/poster_lg/01a2b178-6b6e-7677-89eb-ee20e9559a3b.jpg',
+        visualType: 'image',
+        gradient: 'from-sky-950 via-indigo-950 to-zinc-950',
+        videoUrl: 'https://kinescope.io/ctR4FbJ6fiukkchF95NcBq',
       },
     ],
   },
