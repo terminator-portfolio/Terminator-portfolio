@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "MediaFolder": {
+      "title": "MediaFolder",
+      "description": "A custom portfolio video folder created via the Admin Panel.",
+      "type": "object",
+      "properties": {
+        "nameRu": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Folder display name in Russian."
+        },
+        "nameEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Folder display name in English."
+        },
+        "subtitleRu": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Optional short subtitle in Russian."
+        },
+        "subtitleEn": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Optional short subtitle in English."
+        },
+        "order": {
+          "type": "number",
+          "description": "Sort order index (0..1000)."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Visibility flag for public portfolio visitors."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who created this folder."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "nameRu",
+        "nameEn",
+        "subtitleRu",
+        "subtitleEn",
+        "order",
+        "isPublic",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MediaVideo": {
+      "title": "MediaVideo",
+      "description": "A video item added by URL into any built-in or custom portfolio folder.",
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target folder ID (built-in or custom media_folders document ID)."
+        },
+        "titleRu": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Video title in Russian."
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Video title in English."
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Explorer display filename (e.g. Video_Title.mp4)."
+        },
+        "videoUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500,
+          "pattern": "^https://.*$",
+          "description": "HTTPS Kinescope video link."
+        },
+        "previewImage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional HTTPS poster thumbnail URL."
+        },
+        "descriptionRu": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Short video description in Russian."
+        },
+        "descriptionEn": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Short video description in English."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["16:9", "9:16", "3:4"],
+          "description": "Video aspect ratio for adaptive player sizing."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Visibility flag for public portfolio visitors."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who added this video."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "folderId",
+        "titleRu",
+        "titleEn",
+        "filename",
+        "videoUrl",
+        "previewImage",
+        "descriptionRu",
+        "descriptionEn",
+        "aspectRatio",
+        "isPublic",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MediaAudio": {
+      "title": "MediaAudio",
+      "description": "An audio track added by direct HTTPS link for Portfolio Audio & Winamp.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Artist name."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500,
+          "pattern": "^https://.*$",
+          "description": "Direct HTTPS audio URL."
+        },
+        "duration": {
+          "type": "number",
+          "description": "Duration in seconds (1..3600)."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Visibility flag for public portfolio visitors."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who added this audio track."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "artist",
+        "url",
+        "duration",
+        "isPublic",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized admin UID registry.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Admin role marker."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the bootstrap admin who granted access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["role", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/media_folders/{folderId}": {
+      "schema": { "$ref": "#/entities/MediaFolder" },
+      "description": "Custom video folders created by the portfolio owner."
+    },
+    "/media_videos/{videoId}": {
+      "schema": { "$ref": "#/entities/MediaVideo" },
+      "description": "Portfolio videos added by HTTPS Kinescope link."
+    },
+    "/media_audio/{audioId}": {
+      "schema": { "$ref": "#/entities/MediaAudio" },
+      "description": "Portfolio audio tracks added by direct HTTPS link."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Authorized admin accounts for RBAC."
+    }
+  }
+}

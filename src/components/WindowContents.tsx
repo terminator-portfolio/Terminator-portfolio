@@ -22,9 +22,10 @@ import {
   Terminal,
   Trash2,
 } from 'lucide-react';
-import { findVideoFolderForCase, PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
+import { PORTFOLIO_CASES, PortfolioCase } from '../data/cases';
 import { Lang, SITE_CONFIG, UI_TEXT } from '../data/config';
-import { getResolvedDemoTracks } from '../data/tracks';
+import { useMediaCatalog } from '../context/MediaCatalogContext';
+import { findFolderForCaseInList } from '../utils/mediaCatalog';
 import {
   buildBriefText,
   buildDefaultNotepadText,
@@ -306,15 +307,15 @@ export function PortfolioExplorerView({
     setActiveVideoFolderId(initialVideoFolderId);
   }, [initialSection, initialVideoFolderId, navigationKey]);
 
-  // Inline audio player state for the 5 Winamp songs inside the "Аудио" folder
-  const audioTracks = getResolvedDemoTracks();
+  // Live merged video folders + audio tracks (built-in + Firestore Admin Panel items)
+  const { videoFolders, audioTracks } = useMediaCatalog();
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
 
   const activeVideoFolder =
-    VIDEO_FOLDERS.find((folder) => folder.id === activeVideoFolderId) ?? null;
+    videoFolders.find((folder) => folder.id === activeVideoFolderId) ?? null;
 
   const activePlayingTrack =
     audioTracks.find((tr) => tr.id === playingTrackId) ?? null;
@@ -380,7 +381,7 @@ export function PortfolioExplorerView({
     {
       id: 'video' as const,
       label: lang === 'ru' ? 'Видео' : 'Video',
-      meta: lang === 'ru' ? `${VIDEO_FOLDERS.length} папок` : `${VIDEO_FOLDERS.length} folders`,
+      meta: lang === 'ru' ? `${videoFolders.length} папок` : `${videoFolders.length} folders`,
     },
     {
       id: 'audio' as const,
@@ -409,8 +410,8 @@ export function PortfolioExplorerView({
             ? `Файлов: ${activeVideoFolder.items.length}`
             : `${activeVideoFolder.items.length} file(s)`
           : lang === 'ru'
-            ? `Папок: ${VIDEO_FOLDERS.length}`
-            : `${VIDEO_FOLDERS.length} folders`
+            ? `Папок: ${videoFolders.length}`
+            : `${videoFolders.length} folders`
         : lang === 'ru'
           ? `Файлов: ${audioTracks.length}`
           : `${audioTracks.length} files`;
@@ -553,9 +554,9 @@ export function PortfolioExplorerView({
                 </div>
               </div>
             ) : (
-              /* INSIDE VIDEO FOLDER: ALL 7 SUBFOLDERS WITH NEW YELLOW XP FOLDER ICON */
+              /* INSIDE VIDEO FOLDER: ALL SUBFOLDERS (BUILT-IN + CUSTOM) */
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4 items-start">
-                {VIDEO_FOLDERS.map((folder) => (
+                {videoFolders.map((folder) => (
                   <button
                     key={folder.id}
                     type="button"
@@ -752,7 +753,7 @@ export function PortfolioExplorerView({
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {VIDEO_FOLDERS.map((folder) => (
+            {videoFolders.map((folder) => (
               <button
                 key={folder.id}
                 type="button"
@@ -817,7 +818,8 @@ export function CaseDetailView({
   onBackToFolder?: (folderId: string | null) => void;
 }) {
   const t = UI_TEXT[lang];
-  const parentFolder = findVideoFolderForCase(caseItem.id);
+  const { videoFolders } = useMediaCatalog();
+  const parentFolder = findFolderForCaseInList(videoFolders, caseItem.id);
   const parentFolderName = parentFolder
     ? parentFolder.folderName[lang]
     : lang === 'ru'

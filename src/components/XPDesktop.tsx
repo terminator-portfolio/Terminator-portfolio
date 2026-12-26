@@ -4,12 +4,14 @@ import {
   FolderOpen,
   Image as ImageIcon,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
 import { PortfolioCase } from '../data/cases';
 import { Lang, SITE_CONFIG, UI_TEXT } from '../data/config';
 import { WindowBounds, WindowId, WindowRegistry } from '../utils/osLogic';
+import { AdminPanel } from './AdminPanel';
 import { DraggableWindow } from './DraggableWindow';
 import {
   XPContactsIcon,
@@ -210,6 +212,11 @@ export function XPDesktop({
           title: lang === 'ru' ? 'Безымянный — Paint' : 'untitled — Paint',
           icon: <XPPaintIcon size={16} />,
         };
+      case 'admin':
+        return {
+          title: lang === 'ru' ? 'Админ-панель — Медиа-менеджер' : 'Admin Panel — Media Manager',
+          icon: <ShieldCheck className="w-4 h-4 text-sky-200" />,
+        };
       default:
         return { title: t.myComputer, icon: <XPMyComputerIcon size={16} /> };
     }
@@ -221,6 +228,7 @@ export function XPDesktop({
     'portfolio',
     'case-viewer',
     'paint',
+    'admin',
     'nda',
     'contacts',
     'recycle-bin',
@@ -394,6 +402,7 @@ export function XPDesktop({
               />
             )}
             {id === 'paint' && <XPPaintView lang={lang} />}
+            {id === 'admin' && <AdminPanel lang={lang} theme="xp" onPreviewCase={onSelectCase} />}
           </DraggableWindow>
         );
       })}
@@ -584,6 +593,18 @@ export function XPDesktop({
                 >
                   <ImageIcon className="w-4 h-4" />
                   <span className="truncate">{lang === 'ru' ? 'Сменить обои' : 'Change Wallpaper'}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="xp-start-admin-btn"
+                  onClick={() => {
+                    setStartOpen(false);
+                    onOpenWindow('admin');
+                  }}
+                  className="w-full px-2 py-1.5 rounded-[3px] text-left text-[12px] font-semibold text-[#0b3c91] hover:bg-[#316ac5] hover:text-white flex items-center gap-2 cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{lang === 'ru' ? 'Админ-панель' : 'Admin Panel'}</span>
                 </button>
               </div>
 

@@ -45,7 +45,15 @@ export default function App() {
     return Boolean(window.localStorage.getItem('xp_custom_wallpaper'));
   });
 
-  const [windows, setWindows] = useState<WindowRegistry>(() => createInitialXpWindows());
+  const openAdminFromQuery =
+    typeof window !== 'undefined' &&
+    (new URLSearchParams(window.location.search).get('admin') === '1' ||
+      window.location.hash === '#admin');
+
+  const [windows, setWindows] = useState<WindowRegistry>(() => {
+    const initial = createInitialXpWindows();
+    return openAdminFromQuery ? openWindowState(initial, 'admin') : initial;
+  });
   const [selectedCase, setSelectedCase] = useState<PortfolioCase | null>(PORTFOLIO_CASES[0]);
   const [briefModules, setBriefModules] = useState<string[]>(['ai-video']);
   const [briefReferenceTitle, setBriefReferenceTitle] = useState<string | undefined>(undefined);
@@ -89,10 +97,13 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Global Ctrl+K / Cmd+K shortcut in AI OS v2027
+  // Global shortcuts: Ctrl+K / Cmd+K (AI OS Spotlight) and Ctrl+Shift+A / Cmd+Shift+A (Admin Panel)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setWindows((prev) => openWindowState(prev, 'admin'));
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         if (osMode === 'aios' && !isMobile) {
           e.preventDefault();
           setPaletteOpen((prev) => !prev);

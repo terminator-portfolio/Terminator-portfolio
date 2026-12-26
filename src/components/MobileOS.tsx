@@ -12,15 +12,17 @@ import {
   Pause,
   Play,
   Send,
+  ShieldCheck,
   SkipBack,
   SkipForward,
   Volume2,
   X,
 } from 'lucide-react';
-import { PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
+import { PortfolioCase } from '../data/cases';
 import { Lang, OSMode, SITE_CONFIG, UI_TEXT } from '../data/config';
-import { getResolvedDemoTracks } from '../data/tracks';
+import { useMediaCatalog } from '../context/MediaCatalogContext';
 import { buildBriefText, buildDefaultNotepadText, buildTelegramUrl, WindowId } from '../utils/osLogic';
+import { AdminPanel } from './AdminPanel';
 import { SoundEngineView } from './SoundEngineView';
 import {
   AboutManifestoView,
@@ -71,7 +73,7 @@ interface MobileOSProps {
 
 /** Authentic Mini Winamp 2.9 widget for the miniature XP mobile desktop */
 function MiniWinampWidget({ onExpand }: { onExpand: () => void }) {
-  const tracks = getResolvedDemoTracks();
+  const { audioTracks: tracks } = useMediaCatalog();
   const [trackIdx, setTrackIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [tick, setTick] = useState(0);
@@ -80,7 +82,7 @@ function MiniWinampWidget({ onExpand }: { onExpand: () => void }) {
 
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || !activeTrack) return;
     audio.src = activeTrack.url;
     audio.load();
     if (playing) {
@@ -222,9 +224,14 @@ export function MobileOS({
 }: MobileOSProps) {
   const t = UI_TEXT[lang];
   const isXp = osMode !== 'aios';
+  const { videoFolders } = useMediaCatalog();
 
-  // Modal/focused overlay window when tapping any icon or case
-  const [overlayWindow, setOverlayWindow] = useState<WindowId | null>(null);
+  // Modal/focused overlay window when tapping any icon or case (supports ?admin=1 / #admin)
+  const [overlayWindow, setOverlayWindow] = useState<WindowId | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('admin') === '1' || window.location.hash === '#admin' ? 'admin' : null;
+  });
   const [overlayMaximized, setOverlayMaximized] = useState(true);
   const [portfolioSection, setPortfolioSection] = useState<'root' | 'video' | 'audio'>('video');
   const [portfolioVideoFolderId, setPortfolioVideoFolderId] = useState<string | null>(null);
@@ -305,6 +312,8 @@ export function MobileOS({
         return isXp ? 'Winamp' : t.dockSound;
       case 'paint':
         return lang === 'ru' ? 'Безымянный — Paint' : 'untitled — Paint';
+      case 'admin':
+        return lang === 'ru' ? 'Админ-панель — Медиа' : 'Admin Panel — Media';
       default:
         return SITE_CONFIG.brandName[lang];
     }
@@ -532,9 +541,9 @@ export function MobileOS({
                 </button>
               </div>
 
-              {/* 7 Video Subfolders Grid ready to tap */}
+              {/* Video Subfolders Grid ready to tap (built-in + custom from Admin Panel) */}
               <div className="p-2.5 bg-white grid grid-cols-3 gap-1.5">
-                {VIDEO_FOLDERS.map((folder) => (
+                {videoFolders.map((folder) => (
                   <button
                     key={folder.id}
                     type="button"
@@ -819,6 +828,9 @@ export function MobileOS({
                     <XPPaintView lang={lang} />
                   </div>
                 )}
+                {overlayWindow === 'admin' && (
+                  <AdminPanel lang={lang} theme="xp" onPreviewCase={handleOpenCase} />
+                )}
               </div>
             </section>
           </div>
@@ -845,6 +857,11 @@ export function MobileOS({
                 { label: t.paintApp, icon: <XPPaintIcon size={18} />, action: () => setOverlayWindow('paint') },
                 { label: t.ndaFile, icon: <XPZipArchiveIcon size={18} />, action: () => setOverlayWindow('nda') },
                 { label: t.contactsFile, icon: <XPContactsIcon size={18} />, action: () => setOverlayWindow('contacts') },
+                {
+                  label: lang === 'ru' ? 'Админ-панель' : 'Admin Panel',
+                  icon: <ShieldCheck className="w-[18px] h-[18px] text-[#0b3c91]" />,
+                  action: () => setOverlayWindow('admin'),
+                },
               ].map((entry) => (
                 <button
                   key={entry.label}
@@ -983,7 +1000,15 @@ export function MobileOS({
         <span className="aios-display text-[11px] font-bold tracking-wider text-white truncate">
           AI-OS v2.7 // TERMINATOR
         </span>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setOverlayWindow('admin')}
+            aria-label={lang === 'ru' ? 'Открыть админ-панель' : 'Open Admin Panel'}
+            className="p-1 rounded bg-white/[0.06] border border-white/10 text-sky-300 cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+          </button>
           <button
             type="button"
             onClick={onToggleLang}
@@ -1209,6 +1234,9 @@ export function MobileOS({
                   referenceCaseTitle={briefReferenceTitle}
                   onClearReference={onClearBriefReference}
                 />
+              )}
+              {overlayWindow === 'admin' && (
+                <AdminPanel lang={lang} theme="aios" onPreviewCase={handleOpenCase} />
               )}
             </div>
           </section>

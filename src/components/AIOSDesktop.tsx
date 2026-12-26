@@ -9,6 +9,7 @@ import {
   Music2,
   Search,
   Send,
+  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
   WindowId,
   WindowRegistry,
 } from '../utils/osLogic';
+import { AdminPanel } from './AdminPanel';
 import { DraggableWindow } from './DraggableWindow';
 import { SoundEngineView } from './SoundEngineView';
 import {
@@ -131,6 +133,7 @@ export function AIOSDesktop({
     'nda',
     'sound-engine',
     'contacts',
+    'admin',
   ];
 
   const getWindowMeta = (id: WindowId): { title: string; icon: React.ReactNode } => {
@@ -154,6 +157,11 @@ export function AIOSDesktop({
         return { title: t.dockSound, icon: <Music2 className="w-4 h-4" /> };
       case 'contacts':
         return { title: t.dockDeploy, icon: <Send className="w-4 h-4" /> };
+      case 'admin':
+        return {
+          title: lang === 'ru' ? 'АДМИН-ПАНЕЛЬ // МЕДИА' : 'ADMIN PANEL // MEDIA',
+          icon: <ShieldCheck className="w-4 h-4 text-sky-400" />,
+        };
       default:
         return { title: t.dockManifesto, icon: <BookOpen className="w-4 h-4" /> };
     }
@@ -257,6 +265,18 @@ export function AIOSDesktop({
 
           <button
             type="button"
+            data-testid="aios-admin-btn"
+            onClick={() => onOpenWindow('admin')}
+            aria-label={lang === 'ru' ? 'Открыть админ-панель' : 'Open Admin Panel'}
+            title={lang === 'ru' ? 'Админ-панель (Ctrl+Shift+A)' : 'Admin Panel (Ctrl+Shift+A)'}
+            className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.08] text-xs text-sky-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">{lang === 'ru' ? 'Админ' : 'Admin'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleLang}
             aria-label="Switch language RU/EN"
             className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.08] font-mono text-[11px] font-medium text-zinc-200 cursor-pointer whitespace-nowrap"
@@ -341,6 +361,7 @@ export function AIOSDesktop({
                 onClearReference={onClearBriefReference}
               />
             )}
+            {id === 'admin' && <AdminPanel lang={lang} theme="aios" onPreviewCase={onSelectCase} />}
           </DraggableWindow>
         );
       })}

@@ -15,7 +15,8 @@ export type WindowId =
   | 'arsenal'
   | 'mission-log'
   | 'sound-engine'
-  | 'paint';
+  | 'paint'
+  | 'admin';
 
 export interface WindowInstance {
   id: WindowId;
@@ -341,6 +342,16 @@ export function createInitialXpWindows(): WindowRegistry {
       width: 700,
       height: 530,
     },
+    admin: {
+      id: 'admin',
+      isOpen: false,
+      isMinimized: false,
+      zIndex: 16,
+      x: 240,
+      y: 44,
+      width: 680,
+      height: 590,
+    },
   };
 }
 
@@ -415,6 +426,14 @@ export function createInitialAiosWindows(): WindowRegistry {
       y: 96,
       width: 640,
       height: 490,
+    },
+    admin: {
+      ...base.admin,
+      isOpen: false,
+      x: 280,
+      y: 78,
+      width: 700,
+      height: 600,
     },
   };
 }
@@ -526,6 +545,13 @@ export function getCommandPaletteItems(
       title: lang === 'ru' ? 'DEPLOY — Конфигуратор брифа' : 'DEPLOY — Project Brief Configurator',
       subtitle: lang === 'ru' ? 'Отправить заявку в Telegram' : 'Send brief via Telegram',
       windowId: 'contacts',
+    },
+    {
+      id: 'win-admin',
+      kind: 'window',
+      title: lang === 'ru' ? 'ADMIN — Медиа-менеджер (Папки / Видео / Аудио)' : 'ADMIN — Media Manager (Folders / Video / Audio)',
+      subtitle: lang === 'ru' ? 'Управление ссылками портфолио' : 'Manage portfolio folders & links',
+      windowId: 'admin',
     },
   ];
 

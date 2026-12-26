@@ -18,8 +18,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { ALL_VIDEO_FOLDER_CASES, PORTFOLIO_CASES, PortfolioCase, VIDEO_FOLDERS } from '../data/cases';
+import { PORTFOLIO_CASES, PortfolioCase } from '../data/cases';
 import { Lang } from '../data/config';
+import { useMediaCatalog } from '../context/MediaCatalogContext';
 import {
   computeContainedVideoBox,
   computeProgressPercent,
@@ -119,6 +120,7 @@ export function CasePreviewPlayer({
   onBackToFolder,
   parentFolderName,
 }: CasePreviewPlayerProps) {
+  const { videoFolders, allVideoCases } = useMediaCatalog();
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -664,13 +666,13 @@ export function CasePreviewPlayer({
     }
   };
 
-  const matchingFolder = VIDEO_FOLDERS.find((folder) =>
+  const matchingFolder = videoFolders.find((folder) =>
     folder.items.some((item) => item.id === caseItem.id)
   );
   const activePlaylist = matchingFolder
     ? matchingFolder.items
-    : ALL_VIDEO_FOLDER_CASES.some((c) => c.id === caseItem.id)
-      ? ALL_VIDEO_FOLDER_CASES
+    : allVideoCases.some((c) => c.id === caseItem.id)
+      ? allVideoCases
       : PORTFOLIO_CASES;
 
   const handleStepCase = (delta: -1 | 1) => {

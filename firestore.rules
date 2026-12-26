@@ -1,0 +1,248 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'lofi.warm.lamp@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isHttpsUrl(val, minLen, maxLen) {
+      return val is string
+        && val.size() >= minLen
+        && val.size() <= maxLen
+        && val.matches('^https://.*$');
+    }
+
+    function isOptionalHttpsUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val.size() == 0 || val.matches('^https://.*$'));
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // =========================================================================
+    function isValidMediaFolder(data) {
+      return data.keys().hasAll([
+          'nameRu', 'nameEn', 'subtitleRu', 'subtitleEn',
+          'order', 'isPublic', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'nameRu', 'nameEn', 'subtitleRu', 'subtitleEn',
+          'order', 'isPublic', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.nameRu is string && data.nameRu.size() >= 1 && data.nameRu.size() <= 80
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
+        && data.subtitleRu is string && data.subtitleRu.size() <= 160
+        && data.subtitleEn is string && data.subtitleEn.size() <= 160
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && data.isPublic is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaVideo(data) {
+      return data.keys().hasAll([
+          'folderId', 'titleRu', 'titleEn', 'filename', 'videoUrl',
+          'previewImage', 'descriptionRu', 'descriptionEn', 'aspectRatio',
+          'isPublic', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'folderId', 'titleRu', 'titleEn', 'filename', 'videoUrl',
+          'previewImage', 'descriptionRu', 'descriptionEn', 'aspectRatio',
+          'isPublic', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.folderId is string && data.folderId.size() >= 1 && data.folderId.size() <= 80
+        && data.folderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.titleRu is string && data.titleRu.size() >= 1 && data.titleRu.size() <= 120
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120
+        && data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 120
+        && isHttpsUrl(data.videoUrl, 10, 500)
+        && isOptionalHttpsUrl(data.previewImage, 500)
+        && data.descriptionRu is string && data.descriptionRu.size() <= 400
+        && data.descriptionEn is string && data.descriptionEn.size() <= 400
+        && data.aspectRatio is string && data.aspectRatio in ['16:9', '9:16', '3:4']
+        && data.isPublic is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAudio(data) {
+      return data.keys().hasAll([
+          'title', 'artist', 'url', 'duration',
+          'isPublic', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'artist', 'url', 'duration',
+          'isPublic', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 80
+        && isHttpsUrl(data.url, 10, 500)
+        && data.duration is number && data.duration >= 1 && data.duration <= 3600
+        && data.isPublic is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['role', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['role', 'createdBy', 'createdAt'])
+        && data.role is string && data.role == 'admin'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection: /media_folders/{folderId}
+    // =========================================================================
+    match /media_folders/{folderId} {
+      allow get: if isValidId(folderId) && (existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(folderId)
+        && isValidMediaFolder(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(folderId)
+        && isValidMediaFolder(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nameRu', 'nameEn', 'subtitleRu', 'subtitleEn', 'order', 'isPublic', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(folderId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /media_videos/{videoId}
+    // =========================================================================
+    match /media_videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(videoId)
+        && isValidMediaVideo(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(videoId)
+        && isValidMediaVideo(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'folderId', 'titleRu', 'titleEn', 'filename', 'videoUrl',
+          'previewImage', 'descriptionRu', 'descriptionEn', 'aspectRatio',
+          'isPublic', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(videoId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /media_audio/{audioId}
+    // =========================================================================
+    match /media_audio/{audioId} {
+      allow get: if isValidId(audioId) && (existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(audioId)
+        && isValidMediaAudio(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(audioId)
+        && isValidMediaAudio(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'artist', 'url', 'duration', 'isPublic', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(audioId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /admins/{adminUid}
+    // =========================================================================
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser()
+        && isValidId(adminUid)
+        && (request.auth.uid == adminUid || isBootstrapAdmin());
+
+      allow list: if isBootstrapAdmin();
+
+      allow create: if isBootstrapAdmin()
+        && isValidId(adminUid)
+        && isValidAdminMember(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isBootstrapAdmin() && isValidId(adminUid);
+    }
+  }
+}

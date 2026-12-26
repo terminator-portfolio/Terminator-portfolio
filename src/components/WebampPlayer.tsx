@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { Lang, UI_TEXT } from '../data/config';
-import { getResolvedDemoTracks } from '../data/tracks';
+import { useMediaCatalog } from '../context/MediaCatalogContext';
 
 interface WebampPlayerProps {
   visible: boolean;
@@ -86,8 +86,12 @@ export function WebampPlayer({
   const unmountedRef = useRef(false);
   const intentionalHideRef = useRef(false);
   const callbacksRef = useRef({ onUserClosed, onUserMinimized });
+  const { audioTracks } = useMediaCatalog();
+  const audioTracksRef = useRef(audioTracks);
+  const appendedUrlsRef = useRef<Set<string>>(new Set());
   const [ready, setReady] = useState(false);
 
+  audioTracksRef.current = audioTracks;
   visibleRef.current = visible;
   callbacksRef.current = { onUserClosed, onUserMinimized };
   const t = UI_TEXT[lang];
@@ -164,16 +168,19 @@ export function WebampPlayer({
           existingEl.remove();
         }
 
-        const tracks = getResolvedDemoTracks();
+        const tracks = audioTracksRef.current;
+        const initialWebampTracks = tracks.map((tr) => ({
+          metaData: {
+            artist: tr.artist,
+            title: tr.title,
+          },
+          url: resolveAbsoluteTrackUrl(tr.url),
+          duration: tr.duration,
+        }));
+        appendedUrlsRef.current = new Set(tracks.map((tr) => tr.url));
+
         const instance = new WebampCtor({
-          initialTracks: tracks.map((tr) => ({
-            metaData: {
-              artist: tr.artist,
-              title: tr.title,
-            },
-            url: resolveAbsoluteTrackUrl(tr.url),
-            duration: tr.duration,
-          })),
+          initialTracks: initialWebampTracks,
           zIndex: isMobile ? 75 : 65,
         });
 
@@ -218,6 +225,26 @@ export function WebampPlayer({
     if (!instance || !ready) return;
     syncDomVisibility(instance, visible);
   }, [visible, ready]);
+
+  // Append any newly published admin audio tracks to the mounted Webamp playlist
+  useEffect(() => {
+    const instance = webampRef.current;
+    if (!instance || !ready) return;
+    const newTracks = audioTracks.filter((tr) => !appendedUrlsRef.current.has(tr.url));
+    if (newTracks.length === 0) return;
+    newTracks.forEach((tr) => appendedUrlsRef.current.add(tr.url));
+    try {
+      instance.appendTracks(
+        newTracks.map((tr) => ({
+          metaData: { artist: tr.artist, title: tr.title },
+          url: resolveAbsoluteTrackUrl(tr.url),
+          duration: tr.duration,
+        }))
+      );
+    } catch {
+      // Safe fallback if Webamp disposed
+    }
+  }, [audioTracks, ready]);
 
   // Full cleanup only when entire App unmounts
   useEffect(() => {
